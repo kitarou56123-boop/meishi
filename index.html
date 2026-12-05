@@ -153,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.23（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.24（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -344,9 +344,10 @@ function openEdit(c,opt,replace){
   for(const [k,lab,multi] of FIELDS){
     const l=document.createElement("label"); l.textContent=lab; l.htmlFor="f_"+k;
     const grow=multi||k==="company"||k==="title"||k==="name"||k==="email"||k==="url";   /* ver.1.13：長いメール・ホームページは下に折り返す */
-    const i=document.createElement(grow?"textarea":"input"); i.id="f_"+k; i.value=c[k]||""; if(grow){ i.rows=1; i.classList.add("grow"); if(!multi) i.addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); }); }
+    const i=document.createElement(grow?"textarea":"input"); i.id="f_"+k; i.value=c[k]||""; if(TEL_KEYS.includes(k)&&i.value&&!/^[0-9\-]+$/.test(i.value)) i.value=telClean(i.value).v; if(grow){ i.rows=1; i.classList.add("grow"); if(!multi) i.addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); }); }
     if(k==="tel"||k==="mobile"||k==="fax") i.inputMode="tel"; if(k==="email"){ i.inputMode="email"; i.autocapitalize="off"; } if(k==="url") i.autocapitalize="off";
     if(k==="kana") i.placeholder="やまだ たろう"; if(k==="zip"){ i.inputMode="numeric"; i.placeholder="123-4567"; i.addEventListener("change",()=>zipFill(i)); } if(k==="addr") i.addEventListener("change",()=>addrFill(i));
+    if(k==="tel"||k==="mobile"||k==="fax") i.addEventListener("change",()=>{ if(i.value.trim()&&!/^[0-9\-]+$/.test(i.value.trim())){ const c=telClean(i.value,telRef(k)); i.value=c.v; i.classList.toggle("warn",!c.ok); } });   // ver.1.24：手で入れても数字だけに
     if((EDITOPT.warn||[]).includes(k)) i.classList.add("warn");
     i.addEventListener("input",()=>{ i.classList.remove("warn"); if(k==="name"||k==="email") checkDup(); if(k==="kana") i.dataset.user="1"; if(k==="name") nameTyped(); });
     f.append(l,i);
@@ -433,13 +434,13 @@ $("tsClear").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
 $("tsX").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
 $("tsBtns").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b) return; const k=b.dataset.k, el=$("f_"+k); if(!el) return;
   let v=curText(); if(!v) return;
-  if(k==="tel"||k==="mobile"||k==="fax"){ const m=telN(v).match(PHONE_RE); if(m){ const c=m.find(x=>pdigits(x).length>=10)||m[0]; v=fmtPhone(c); } }
+  let telWarn=false; if(k==="tel"||k==="mobile"||k==="fax"){ const m=telN(v).match(PHONE_RE); const c=telClean(m?(m.find(x=>pdigits(x).length>=10)||m[0]):v,telRef(k)); v=c.v; telWarn=!c.ok; if(!v){ toast("数字が読めませんでした"); return; } }   // ver.1.24：数字だけ
   if(k==="email"){ const m=findEmail(v); if(m) v=m; }
   if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
   if(k==="addr") v=v.replace(/^[〒T亍于]?\s*\d{3}-?\d{4}\s*/,"");
   if(k==="name"&&/^[\u3400-\u9fff々\s]+$/.test(v)) v=v.replace(/\s+/g,"");   // 「上 野 賢 吾」→「上野賢吾」
   el.value=k==="memo"&&el.value.trim()?el.value.trim()+"\n"+v:v; el.classList.remove("warn");
-  el.dispatchEvent(new Event("input"));
+  el.dispatchEvent(new Event("input")); if(telWarn) el.classList.add("warn");
   if(k==="name") fillKana(true);
   if(k==="zip") zipFill(el);
   if(k==="addr") addrFill(el);
@@ -456,17 +457,18 @@ function renderChips(){
     $("rawChips").querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b)); chipSel=b.textContent;
     $("assign").innerHTML="入れる所："+FIELDS.filter(f=>f[0]!=="kana").map(f=>`<button data-k="${f[0]}">${f[1]}</button>`).join(""); $("assign").classList.add("on"); };
   $("assign").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b||chipSel==null) return; const k=b.dataset.k, el=$("f_"+k);
-    let v=chipSel; if(k==="tel"||k==="mobile"||k==="fax"){ const m=v.normalize("NFKC").match(PHONE_RE); if(m) v=fmtPhone(m[0]); }
+    let v=chipSel, telWarn=false; if(k==="tel"||k==="mobile"||k==="fax"){ const m=v.normalize("NFKC").match(PHONE_RE); const c=telClean(m?m[0]:v,telRef(k)); v=c.v; telWarn=!c.ok; if(!v){ toast("数字が読めませんでした"); return; } }   // ver.1.24
     if(k==="email"){ const m=findEmail(v); if(m) v=m; }
     if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
     el.value=(k==="addr"||k==="memo")&&el.value.trim()?el.value.trim()+(k==="addr"?" ":"\n")+v:v; el.classList.remove("warn");
-    el.dispatchEvent(new Event("input"));
+    el.dispatchEvent(new Event("input")); if(telWarn) el.classList.add("warn");
     if(k==="name") fillKana(true);
     if(k==="zip") zipFill(el);
     if(k==="addr") addrFill(el);
     toast(`${b.textContent}に入れました`); };
 }
-function formVals(){ const o={}; for(const [k] of FIELDS) o[k]=$("f_"+k).value.trim(); return o; }
+function formVals(){ const o={}; for(const [k] of FIELDS) o[k]=$("f_"+k).value.trim(); for(const k of TEL_KEYS) if(o[k]&&!/^[0-9\-]+$/.test(o[k])) o[k]=telClean(o[k],TEL_KEYS.filter(x=>x!==k).map(x=>o[x])).v; return o; }   // ver.1.24：電話・携帯・FAX は数字だけで保存
+const telRef=k=>TEL_KEYS.filter(x=>x!==k).map(x=>{ const e=$("f_"+x); return e?e.value.trim():""; });
 function checkDup(){
   const box=$("eDup"); box.innerHTML="";
   const v=formVals(), nm=fold(v.name), em=(v.email||"").toLowerCase();
@@ -1120,6 +1122,41 @@ function telRun(m){
   if(g.length===1){ const x=g[0]; g=/^0[5789]0/.test(x)?[x.slice(0,3),x.slice(3,7),x.slice(7)]:/^0120/.test(x)?[x.slice(0,4),x.slice(4,7),x.slice(7)]:/^0[36]/.test(x)?[x.slice(0,2),x.slice(2,6),x.slice(6)]:[x.slice(0,3),x.slice(3,6),x.slice(6)]; }
   return " "+g.join("-")+" ";
 }
+/* ver.1.24：電話・携帯・FAX の枠には数字（と区切りの -）しか入れない。
+   漢数字は数字に、「電話」「代表」「(」などの字は捨てる。「一」は 1 か ー（区切り）かを、桁数（0から10桁、携帯・050は11桁）が合う読み方で決める。
+   頭の市外局番が読めていない時は、同じ名刺のほかの番号（ref）の市外局番を借りる。合わない時も数字だけにして、ok=false（黄色）で返す */
+function telClean(v,ref){
+  let s=String(v||"").normalize("NFKC").replace(/^\s*\+81[\s\-]?/,"0");
+  if(!s.trim()) return {v:"",ok:true};
+  const isD=c=>/[0-9〇零一二三四五六七八九]/.test(c);
+  // 数字のかたまり（記号・空白をはさんでもよい）を取り出し、数字の多いものを使う
+  const runs=(s.replace(/[〇零]/g,"〇").match(/[0-9〇零一二三四五六七八九](?:[0-9〇零一二三四五六七八九()\-ー―—−‐–|丨\s]*[0-9〇零一二三四五六七八九])?/g)||[]);
+  let run=runs.sort((a,b)=>[...b].filter(isD).length-[...a].filter(isD).length)[0]||"";
+  run=run.replace(/^[一\s]+|[一\s]+$/g,"");   // 端の「一」は区切りの読み違い
+  if(!run) return {v:"",ok:false};
+  const D=c=>/[0-9]/.test(c)?c:c==="〇"?"0":KNUM[c];
+  const cs=[...run], amb=[]; cs.forEach((c,i)=>{ if(c==="一") amb.push(i); });
+  const areaOf=x=>{ const g=String(x||"").split("-"); return g.length===3&&/^0\d{1,4}$/.test(g[0])&&!/^0[5789]0$/.test(g[0])?g[0]:""; };
+  const refA=(ref||[]).map(areaOf).find(Boolean)||"";
+  const valid=dg=>/^0/.test(dg)&&(dg.length===10&&!/^0[5789]0/.test(dg)||dg.length===11&&/^0[5789]0/.test(dg));
+  let best=null, bs=-1e9;
+  for(let mask=0;mask<(1<<Math.min(amb.length,10));mask++){
+    const g=[]; let cur="";
+    cs.forEach((c,i)=>{ const k=amb.indexOf(i); const d=k>=0?((mask>>k&1)?null:"1"):D(c); if(d!=null) cur+=d; else if(cur){ g.push(cur); cur=""; } });
+    if(cur) g.push(cur); if(!g.length) continue;
+    let gg=g.slice(), sc=0;
+    if(valid(gg.join(""))&&gg.length<=3) sc=100;
+    else if(!/^0/.test(gg[0])&&valid("0"+gg.join(""))&&gg.length<=3&&/^[(（]/.test(s.trim())){ gg[0]="0"+gg[0]; sc=90; }
+    else if(refA&&!/^0/.test(gg[0])&&valid(refA+gg.join(""))&&gg.length<=2){ gg.unshift(refA); sc=80; }
+    else if(refA&&!/^0/.test(gg[0])&&gg.length===2&&gg[0].length===4&&gg[1].length===4&&valid(refA+gg.join("").slice(1))){ gg=[refA,gg[0].slice(1),gg[1]]; sc=70; }   // 「(〇九五)」がくずれて1字だけ残った時（2837-8880 → 095-837-8880、黄色）
+    sc+=(gg[gg.length-1].length===4?5:0)+(gg.length===3?2:0)-gg.filter(x=>x.length>5).length*3-amb.filter((_,k)=>mask>>k&1).length*0.01;
+    if(sc>bs){ bs=sc; best=gg; }
+  }
+  let g=best, ok=bs>=80, guess=bs>=70;
+  if(guess&&g.length<3){ const x=g.join(""); g=/^0[5789]0/.test(x)?[x.slice(0,3),x.slice(3,7),x.slice(7)]:/^0120/.test(x)?[x.slice(0,4),x.slice(4,7),x.slice(7)]:/^0[36]/.test(x)?[x.slice(0,2),x.slice(2,6),x.slice(6)]:g.length===2&&g[1].length>=5?[g[0],g[1].slice(0,-4),g[1].slice(-4)]:[x.slice(0,3),x.slice(3,6),x.slice(6)]; }
+  return {v:g.join("-"),ok,guess};
+}
+const TEL_KEYS=["tel","mobile","fax"];
 const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5","六":"6","七":"7","八":"8","九":"9"};
 function normLine(t){
   return String(t).normalize("NFKC").replace(/攜/g,"携")
@@ -1162,6 +1199,11 @@ function parseCard(rows){
       setF(k,fmtPhone(f.s),r.p);
     }
     for(const f of found) t=t.replace(f.s," ");
+    // ver.1.24：「電話一2八三七一八八八〇(代表一」のように、印のあとの番号が数字に直らなかった行も、電話・FAX・携帯として数字だけ取り出す
+    if(!found.length){ const lm=t.match(/(FAX|Fax|fax|ファックス|ファクス|TEL|Tel|tel|電話|携帯|Mobile|MOBILE|mobile|PHS)[\s.:：]*([(（]?[0-9〇零一二三四五六七八九][0-9〇零一二三四五六七八九()（）\-ー―—−‐–|丨\s]*)/);
+      if(lm&&[...lm[2]].filter(c=>/[0-9〇零二三四五六七八九]/.test(c)).length>=6){
+        const k=/FAX|Fax|fax|ファックス|ファクス/.test(lm[1])?"fax":/携帯|Mobile|MOBILE|mobile|PHS/.test(lm[1])?"mobile":"tel";
+        const c=telClean(lm[2]); if(c.v.replace(/-/g,"").length>=6){ setF(k,c.v,c.ok?r.p:0); t=t.replace(lm[0]," ").replace(/[(（]?(代表|直通)[)）一ー]?/g," "); } } }
     // ver.1.11：「(0958)22-6240・21-2969」の後ろの番号は、同じ市外局番のもう1つの電話
     if(found.length) t=t.replace(/[・,、]\s*(\d{2,4})-(\d{4})(?!\d)/g,(m0,a,b)=>{ setF("tel",fmtPhone(found[0].s).split("-")[0]+"-"+a+"-"+b,r.p); return " "; });
     if(found.length) t=t.replace(/\(?(代表|直通)\)?/g," ").replace(/(TEL|Tel|tel|FAX|Fax|fax|電話|携帯|Mobile|MOBILE|mobile|PHS|ファックス|ファクス)[\s.:：]*/g," ").replace(/(^|\s)[TFM][\s.:：]*(?=\s|$)/g," ");
@@ -1249,6 +1291,9 @@ function parseCard(rows){
   /* 6) 残りはメモ（ローマ字の社名・キャッチコピーなど） */
   for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2&&!MEMO_JUNK(t)) memo.push(t); }
   card.memo=memo.join("\n");
+  /* ver.1.24：電話・携帯・FAX は数字だけ（市外局番が読めていなければ、ほかの番号から借りる） */
+  { const raw={}; for(const k of TEL_KEYS) if(card[k]){ raw[k]=card[k]; const c=telClean(card[k]); card[k]=c.v; if(!c.ok) conf[k]=0; }
+    for(const k of TEL_KEYS) if(card[k]&&conf[k]===0){ const c=telClean(raw[k],TEL_KEYS.filter(x=>x!==k&&conf[x]!==0).map(x=>card[x])); if(c.guess){ card[k]=c.v; conf[k]=0.4; } } }
   const warn=["company","name","title","zip","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
   for(const k of ["company","name"]) if(!card[k]) warn.push(k);
   return {card,warn};
