@@ -132,7 +132,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.8（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.9（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -878,6 +878,9 @@ function parseCard(rows){
     const LEGAL=/法人|株式会社|有限会社|合同会社|グループ|ホールディングス|施設|ホーム|病院|クリニック|センター|ステーション/;
     for(const j of [ci-1,ci+1]){ const q=R[j]; if(!q||q.used||!q.left||TITLE_RE.test(q.left)&&!CO_RE.test(q.left)) continue;
       if(CO_RE.test(q.left)&&(LEGAL.test(q.left)||LEGAL.test(t))){ t=j<ci?q.left+" "+t:t+" "+q.left; q.used=1; } }
+    // ver.1.9：社名のすぐ下（上）の「九州営業所」「福岡支店」などは社名に付ける（役職ではない）
+    for(const j of [ci+1,ci-1]){ const q=R[j]; if(!q||q.used||!q.left) continue;
+      if(/^[^\s]{1,12}(営業所|支店|支社|事業所|出張所|本社|本店|工場|分室)$/.test(q.left)&&!TITLE_RE.test(q.left.replace(/(営業所|支店|支社|事業所|出張所|本社|本店|工場|分室)$/,""))){ t=j>ci?t+q.left:q.left+t; q.used=1; break; } }
     card.company=t; conf.company=r.p; }
   /* 4) 役職・部署 と 名前 */
   const titleParts=[];
