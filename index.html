@@ -136,7 +136,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.14（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.15（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -577,8 +577,25 @@ async function v5Line(src){
   s=[...s.trim()].map(c=>V5_SJ.get(c)||({"·":"・","•":"・"})[c]||c).join("");
   return {t:s, p:s?pmin:0, pa:pn?psum/pn:0};
 }
+/* ver.1.15：字の場所さがしは、大きさを変えて2回（960・640）見て、よいほうを使う。
+   名刺が大きく写り、字を離して並べた行（TEL・FAX・携帯 の数字がたてにそろう）があると、960では上下の行の字が縦につながって
+   縦長の箱や、何行もまたぐ大きな箱になり、住所や電話を読み落とした。
+   「縦長と横長が入りまじる数」＋「何行もまたぐ大きな箱の数」が少ないほうにする（同じなら960） */
+function boxMess(bs){
+  if(!bs.length) return 1e9;
+  const mins=bs.map(b=>Math.min(b.x1-b.x0,b.y1-b.y0)).sort((a,b)=>a-b), med=mins[mins.length>>1];
+  let tall=0,wide=0,blob=0;
+  for(const b of bs){ const w=b.x1-b.x0, h=b.y1-b.y0; if(h>w*1.3) tall++; else if(w>h*1.3) wide++; if(Math.min(w,h)>med*3) blob++; }
+  return Math.min(tall,wide)+blob*3;
+}
 async function v5Boxes(img){
-  const M=960, k=Math.min(1,M/Math.max(img.width,img.height)), W=Math.max(32,Math.round(img.width*k/32)*32), H=Math.max(32,Math.round(img.height*k/32)*32);
+  const ok=b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4;
+  const a=(await v5BoxesAt(img,960)).filter(ok); if(Math.max(img.width,img.height)<=700) return a;
+  const b=(await v5BoxesAt(img,640)).filter(ok);
+  return boxMess(b)<boxMess(a)?b:a;
+}
+async function v5BoxesAt(img,M){
+  const k=Math.min(1,M/Math.max(img.width,img.height)), W=Math.max(32,Math.round(img.width*k/32)*32), H=Math.max(32,Math.round(img.height*k/32)*32);
   const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,W,H);
   const d=g.getImageData(0,0,W,H).data, n=W*H, x=new Float32Array(3*n), mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225];
   for(let i=0;i<n;i++){ x[i]=(d[i*4+2]/255-mean[0])/std[0]; x[n+i]=(d[i*4+1]/255-mean[1])/std[1]; x[2*n+i]=(d[i*4]/255-mean[2])/std[2]; }
@@ -690,8 +707,26 @@ async function readBox(img,b,vert){
   return r;
 }
 const junk=t=>!t||!t.replace(/[\s|丨l1I.,:;'"`ー一_\-]/g,"").length;
+/* ver.1.15：横書きで、字と字が離して印刷された行（T E L　0 9 5 ( 8 4 7 ) など）は、字の場所が細切れになり、
+   1字ずつでは読めなかったり 同じ字を2度読んだりする。同じ高さで近い（重なる）場所は、読む前に1つの行にまとめる */
+function mergeLineBoxes(boxes){
+  /* 上下2行にまたがってつながった箱（行の終わりの数字がたてにそろった所など）は、となりの行の高さで分ける */
+  const sp=[];
+  for(const b of boxes){ const h=b.y1-b.y0;
+    const cs=boxes.filter(o=>o!==b&&(o.y1-o.y0)<h*0.75&&(o.x1-o.x0)>(o.y1-o.y0)*1.5).map(o=>(o.y0+o.y1)/2).filter(c=>c>b.y0&&c<b.y1).sort((x,y)=>x-y), cl=[];
+    for(const c of cs){ if(cl.length&&c-cl[cl.length-1]<h*0.3) continue; cl.push(c); }
+    if(cl.length<2){ sp.push(b); continue; }
+    let y=b.y0; for(let i=0;i<cl.length;i++){ const y2=i<cl.length-1?(cl[i]+cl[i+1])/2:b.y1; sp.push({...b,y0:y,y1:y2}); y=y2; } }
+  const bs=sp.sort((a,b)=>a.x0-b.x0), out=[];
+  for(const b of bs){ const h=b.y1-b.y0;
+    const t=out.find(o=>{ const oh=o.y1-o.y0, ov=Math.min(o.y1,b.y1)-Math.max(o.y0,b.y0), mh=Math.max(oh,h);
+      return ov>Math.min(oh,h)*0.6 && Math.max(oh,h)<Math.min(oh,h)*1.7 && b.x0-o.x1<mh*1.2; });
+    if(t){ t.x0=Math.min(t.x0,b.x0); t.y0=Math.min(t.y0,b.y0); t.x1=Math.max(t.x1,b.x1); t.y1=Math.max(t.y1,b.y1); } else out.push(b); }
+  return out;
+}
 async function readOnce(img,vertMode,boxes){
   boxes=boxes||(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
+  if(!vertMode) boxes=mergeLineBoxes(boxes);
   const items=[];
   for(const b of boxes){ const v=vertMode&&isTall(b), r=await readBox(img,b,v);
     if(!junk(r.t)) items.push(Object.assign({},b,r,{vert:v,sz:v?b.x1-b.x0:b.y1-b.y0})); }
