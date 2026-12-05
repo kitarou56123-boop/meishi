@@ -46,7 +46,7 @@ header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
 .big.sec{background:var(--surface);border:1px solid var(--line)}
 .view{display:none}.view.on{display:block}
 .back{border:0;background:transparent;color:var(--accent);font-size:1rem;padding:6px 0;display:flex;align-items:center;gap:4px;cursor:pointer}
-/* ver.1.29：「一覧へ戻る」は、いかにもボタンに見える形（白い地に茶色の枠） */
+/* ver.1.29：「一覧へ戻る」は、いかにもボタンに見える形（白い地に茶色の枠）。ver.1.30：直す画面の「保存せずに戻る」も同じ形 */
 .back.btnback{display:inline-flex;background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:7px 16px 7px 11px;font-weight:700;font-size:1.05rem;box-shadow:0 2px 4px rgba(80,45,10,.18);margin:2px 0 4px}
 .back.btnback b{font-size:1.35rem;line-height:1;margin-top:-2px}
 .back.btnback:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(80,45,10,.2)}
@@ -157,7 +157,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.29（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.30（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -183,7 +183,7 @@ table.info a{color:var(--mail)}
 
 <!-- 確認・直す画面 -->
 <section id="vEdit" class="view">
-  <button class="back" data-back>‹ やめる</button>
+  <button class="back btnback" data-back><b>‹</b> 保存せずに戻る</button>
   <div class="card">
     <div class="phwrap" id="ePhWrap"><img id="ePhoto" class="photo" alt="名刺の控え画像" draggable="false"><div id="eBoxes"></div></div>
     <p class="note" id="eNote">読み取りました。違うところを直して保存してください。黄色は自信のない所です。</p>
