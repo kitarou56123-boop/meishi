@@ -73,6 +73,18 @@ table.info a{color:var(--mail)}
 #f_email,#f_url{word-break:break-all;overflow-wrap:anywhere}
 .fgrid input:focus,.fgrid textarea:focus{border-color:var(--accent)}
 .fgrid .warn{background:var(--warnBg);border-color:var(--warnLine)}
+/* ver.1.18：写真の字をさわって入れる */
+.phwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+.phwrap .lb{position:absolute;border:2px solid rgba(168,107,50,.7);background:rgba(168,107,50,.08);border-radius:4px;pointer-events:none;box-sizing:border-box}
+.phwrap .lb.sel{border:3px solid #2d6cdf;background:rgba(45,108,223,.22)}
+#tapSheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--surface);border-radius:18px 18px 0 0;box-shadow:0 -6px 20px rgba(0,0,0,.25);padding:12px 14px calc(14px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s}
+#tapSheet.on{transform:none}
+#tapSheet .t{font-size:.82rem;color:var(--sub)}#tapSheet .t span{color:#2d6cdf}
+#tapSheet .v{font-size:1.08rem;font-weight:700;margin:4px 0 10px;max-height:4.6em;overflow:auto;word-break:break-all}
+#tapSheet .g{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+#tapSheet button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 2px;font-size:.88rem}
+#tapSheet button.hit{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+#tapSheet .r2{display:flex;gap:8px;margin-top:9px}#tapSheet .r2 button{flex:1;color:var(--sub)}
 .rawbox{margin-top:12px;font-size:.84rem;color:var(--sub)}
 .rawbox summary{cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -136,7 +148,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.17（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.18（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -164,7 +176,7 @@ table.info a{color:var(--mail)}
 <section id="vEdit" class="view">
   <button class="back" data-back>‹ やめる</button>
   <div class="card">
-    <img id="ePhoto" class="photo" alt="名刺の控え画像">
+    <div class="phwrap" id="ePhWrap"><img id="ePhoto" class="photo" alt="名刺の控え画像" draggable="false"><div id="eBoxes"></div></div>
     <p class="note" id="eNote">読み取りました。違うところを直して保存してください。黄色は自信のない所です。</p>
     <div id="eDup"></div>
     <div class="fgrid" id="eForm"></div>
@@ -175,6 +187,9 @@ table.info a{color:var(--mail)}
     <div class="two"><button id="eRot">↻ 回して読み直す</button><button class="ok" id="eSave">保存</button></div>
   </div>
 </section>
+
+<div id="tapSheet"><div class="t" id="tsHead"></div><div class="v" id="tsText"></div><div class="g" id="tsBtns"></div>
+  <div class="r2"><button id="tsClear">選び直す</button><button id="tsX">✕ やめる</button></div></div>
 
 <section id="vHelp" class="view">
   <button class="back" data-back>‹ 一覧へ</button>
@@ -335,12 +350,84 @@ function openEdit(c,opt,replace){
   const fit=el=>{ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; };
   f.querySelectorAll("textarea.grow").forEach(el=>{ el.addEventListener("input",()=>fit(el)); requestAnimationFrame(()=>fit(el)); });
   $("ePhoto").src=EDITOPT.photoURL||thumbURL(c)||""; $("ePhoto").style.display=($("ePhoto").src&&$("ePhoto").getAttribute("src"))?"":"none";
-  $("eNote").style.display=EDITOPT.edit?"none":"";
+  $("eNote").style.display=EDITOPT.edit&&!(c.lines||[]).length?"none":"";
+  $("eNote").textContent=(c.lines||[]).length?"違うところは、写真の字を指でさわって入れる所を選んでください（2行以上は続けてさわるか、指でなぞる）。黄色は自信のない所です。":"読み取りました。違うところを直して保存してください。黄色は自信のない所です。";
+  renderBoxes();
   $("eRot").style.display=EDITOPT.edit?"none":"";
   $("rawBox").style.display=(c.raw||"").trim()?"":"none"; $("rawBox").open=false; renderChips();
   checkDup();
   if(replace){ history.replaceState({v:"vEdit"},""); show("vEdit"); } else show("vEdit",true);
 }
+/* ---------- ver.1.18：写真の字をさわって入れる（ガリ勉の「なぞって選ぶ」と同じ考え） ----------
+   字の行ごとの場所（写真に対する割合）を名刺といっしょに保存しておき、写真の上に枠を出す。
+   さわると選ぶ（もう一度さわると外す）。指でなぞると、通った行をまとめて選ぶ。選んだ行は上から（縦書きは右から）の順でつなぐ */
+let TSEL=[];
+function renderBoxes(){
+  const L=(EDIT&&EDIT.lines)||[]; TSEL=[]; closeSheet();
+  $("eBoxes").innerHTML=L.map((l,i)=>`<div class="lb" data-i="${i}" style="left:${l.b[0]*100}%;top:${l.b[1]*100}%;width:${(l.b[2]-l.b[0])*100}%;height:${(l.b[3]-l.b[1])*100}%"></div>`).join("");
+  $("ePhWrap").style.touchAction=L.length?"none":"auto";
+}
+function boxAt(e){
+  const L=(EDIT&&EDIT.lines)||[]; if(!L.length) return -1;
+  const R=$("ePhoto").getBoundingClientRect(), x=(e.clientX-R.left)/R.width, y=(e.clientY-R.top)/R.height, ar=R.height/R.width;
+  let best=-1, bd=1e9;
+  for(let i=0;i<L.length;i++){ const b=L[i].b, h=b[3]-b[1], w=b[2]-b[0];
+    const dx=Math.max(b[0]-x,0,x-b[2])*(1/ar), dy=Math.max(b[1]-y,0,y-b[3]), d=Math.hypot(dx*ar,dy);
+    const lim=Math.max(Math.min(h,w)*0.6,0.02); if(d<=lim&&d<bd){ bd=d; best=i; } }
+  return best;
+}
+function paintSel(){ $("eBoxes").querySelectorAll(".lb").forEach(el=>el.classList.toggle("sel",TSEL.includes(+el.dataset.i))); }
+const telN=t=>t.normalize("NFKC").replace(/[()]/g,"-").replace(/[—―ー‐−]/g,"-");   // かっこは無視する
+function guessField(t){
+  const n=telN(t);
+  if(findEmail(n)) return "email";
+  if(/https?:|www\.|\.(co\.jp|or\.jp|com|jp)\b/i.test(n)) return "url";
+  PHONE_RE.lastIndex=0; const pm=n.match(PHONE_RE);
+  if(pm&&pdigits(pm[0]).length>=10){ if(/FAX|ファックス|ファクス|(^|\s)F[\s.:]/i.test(n)) return "fax"; if(/^0[789]0/.test(pdigits(pm[0]))||/携帯|Mobile|Cell/i.test(n)) return "mobile"; return "tel"; }
+  if(/^[〒T亍于]?\s*\d{3}-?\d{4}\s*$/.test(n)) return "zip";
+  if(new RegExp(PREF).test(n)||/[市区町村郡].*\d|丁目|番地/.test(n)) return "addr";
+  if(CO_RE.test(n)) return "company";
+  if(TITLE_RE.test(n)) return "title";
+  if(/^[\u3041-\u309f\s]+$/.test(n)) return "kana";
+  if(/^[\u3400-\u9fff々\s]{2,8}$/.test(n)) return "name";
+  return "memo";
+}
+function selText(){ const L=EDIT.lines; return [...TSEL].sort((a,b)=>a-b).map(i=>L[i].t).join(" ").replace(/\s+/g," ").trim(); }
+function openSheet(){
+  if(!TSEL.length){ closeSheet(); return; }
+  const t=selText(), g=guessField(t);
+  $("tsHead").innerHTML=`選んだ字（${TSEL.length}行）　<span>もう1行さわると足せます</span>`;
+  $("tsText").textContent=t;
+  $("tsBtns").innerHTML=FIELDS.map(f=>`<button data-k="${f[0]}" class="${f[0]===g?"hit":""}">${f[1]}</button>`).join("");
+  $("tapSheet").classList.add("on");
+}
+function closeSheet(){ $("tapSheet").classList.remove("on"); }
+{ let down=null, moved=false, added=new Set();
+  const W=$("ePhWrap");
+  W.addEventListener("pointerdown",e=>{ if(!((EDIT&&EDIT.lines)||[]).length) return; down={x:e.clientX,y:e.clientY}; moved=false; added=new Set(); try{ W.setPointerCapture(e.pointerId); }catch(_){} });
+  W.addEventListener("pointermove",e=>{ if(!down) return; if(!moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<10) return;
+    if(!moved){ moved=true; const i0=boxAt({clientX:down.x,clientY:down.y}); if(i0>=0&&!TSEL.includes(i0)){ TSEL.push(i0); added.add(i0); } }
+    const i=boxAt(e); if(i>=0&&!TSEL.includes(i)){ TSEL.push(i); added.add(i); paintSel(); openSheet(); } });
+  const up=e=>{ if(!down) return; if(!moved){ const i=boxAt(e); if(i>=0){ const j=TSEL.indexOf(i); if(j>=0) TSEL.splice(j,1); else TSEL.push(i); } }
+    down=null; paintSel(); openSheet(); };
+  W.addEventListener("pointerup",up); W.addEventListener("pointercancel",()=>{ down=null; });
+}
+$("tsClear").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
+$("tsX").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
+$("tsBtns").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b) return; const k=b.dataset.k, el=$("f_"+k); if(!el) return;
+  let v=selText();
+  if(k==="tel"||k==="mobile"||k==="fax"){ const m=telN(v).match(PHONE_RE); if(m){ const c=m.find(x=>pdigits(x).length>=10)||m[0]; v=fmtPhone(c); } }
+  if(k==="email"){ const m=findEmail(v); if(m) v=m; }
+  if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
+  if(k==="addr") v=v.replace(/^[〒T亍于]?\s*\d{3}-?\d{4}\s*/,"");
+  if(k==="name"&&/^[\u3400-\u9fff々\s]+$/.test(v)) v=v.replace(/\s+/g,"");   // 「上 野 賢 吾」→「上野賢吾」
+  el.value=k==="memo"&&el.value.trim()?el.value.trim()+"\n"+v:v; el.classList.remove("warn");
+  el.dispatchEvent(new Event("input"));
+  if(k==="name") fillKana(true);
+  if(k==="zip") zipFill(el);
+  TSEL=[]; paintSel(); closeSheet();
+  toast(`${b.textContent}に入れました`); };
+addEventListener("popstate",()=>closeSheet());
 /* 読み取った文字を押して、好きな項目に入れる（振り分けを間違えた時のため） */
 let chipSel=null;
 function renderChips(){
@@ -536,10 +623,11 @@ async function readPhoto(manualRot){
   const parsed=parseCard(r.rows);
   await fixAddrByZip(parsed.card,parsed.warn);
   const learned=learnFromSaved(parsed.card,parsed.warn);
-  const thumb=await makeThumb(r.canvas,r.crop);
+  const thumb=await makeThumb(r.canvas,r.crop), big=await makeThumb(r.canvas,r.crop,1100);
+  const lines=r.rows.map(row=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const it of row.items){ x0=Math.min(x0,it.x0); y0=Math.min(y0,it.y0); x1=Math.max(x1,it.x1); y1=Math.max(y1,it.y1); } return {t:row.t,b:normBox(r.canvas,r.crop,[x0,y0,x1,y1])}; });
   busy(false);
-  const c=Object.assign({},parsed.card,{raw:r.rows.map(x=>x.t).join("\n"),img:thumb.buf,imgType:"image/jpeg"});
-  openEdit(c,{warn:parsed.warn,photoURL:URL.createObjectURL(new Blob([thumb.buf],{type:"image/jpeg"}))},!!manualRot);
+  const c=Object.assign({},parsed.card,{raw:r.rows.map(x=>x.t).join("\n"),lines,img:thumb.buf,imgType:"image/jpeg"});
+  openEdit(c,{warn:parsed.warn,photoURL:URL.createObjectURL(new Blob([big.buf],{type:"image/jpeg"}))},!!manualRot);
   fillKana(false);
   if(learned) toast(learned);
 }
@@ -548,15 +636,22 @@ function tiltCanvas(cv,deg){
   const t=-deg*Math.PI/180, W=cv.width, H=cv.height, nw=Math.ceil(Math.abs(W*Math.cos(t))+Math.abs(H*Math.sin(t))), nh=Math.ceil(Math.abs(W*Math.sin(t))+Math.abs(H*Math.cos(t)));
   const o=document.createElement("canvas"); o.width=nw; o.height=nh; const g=o.getContext("2d"); g.translate(nw/2,nh/2); g.rotate(t); g.drawImage(cv,-W/2,-H/2); return o;
 }
-async function makeThumb(cv,crop){
+/* 字の行の場所（読んだ絵の上）を、控え画像の上の割合（0〜1）に直す。控え画像と同じく、切り出しと傾きの直しをする */
+function normBox(cv,crop,b){
+  const {x0,y0,x1,y1,ang}=crop||{x0:0,y0:0,x1:cv.width,y1:cv.height}, w=x1-x0, h=y1-y0, t=-(ang||0)*Math.PI/180, cs=Math.cos(t), sn=Math.sin(t), cx=cv.width/2, cy=cv.height/2;
+  const P=[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].map(([x,y])=>{ const dx=x-cx, dy=y-cy; return [(dx*cs-dy*sn+cx-x0)/w,(dx*sn+dy*cs+cy-y0)/h]; });
+  const r=v=>Math.round(Math.min(1,Math.max(0,v))*1000)/1000;
+  return [r(Math.min(...P.map(p=>p[0]))),r(Math.min(...P.map(p=>p[1]))),r(Math.max(...P.map(p=>p[0]))),r(Math.max(...P.map(p=>p[1])))];
+}
+async function makeThumb(cv,crop,side=480){
   let {x0,y0,x1,y1,ang}=crop||{x0:0,y0:0,x1:cv.width,y1:cv.height};
-  const w=x1-x0,h=y1-y0,k=Math.min(1,480/Math.max(w,h));
+  const w=x1-x0,h=y1-y0,k=Math.min(1,side/Math.max(w,h));
   const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
   const g=c.getContext("2d"); g.imageSmoothingQuality="high";
   if(ang){ g.scale(k,k); g.translate(-x0,-y0); g.translate(cv.width/2,cv.height/2); g.rotate(-ang*Math.PI/180); g.translate(-cv.width/2,-cv.height/2); g.drawImage(cv,0,0); }   // ver.1.4：傾きをまっすぐに直す
   else g.drawImage(cv,x0,y0,w,h,0,0,c.width,c.height);
   let q=0.6, b=await new Promise(r=>c.toBlob(r,"image/jpeg",q));
-  while(b&&b.size>24000&&q>0.35){ q-=0.1; b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); }
+  while(side<=480&&b&&b.size>24000&&q>0.35){ q-=0.1; b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); }
   return {buf:await b.arrayBuffer()};
 }
 
