@@ -153,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.20（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.21（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -1080,9 +1080,36 @@ function kanjiTel(m){
   }
   return m;
 }
+/* ver.1.21：電話番号は、固定でも携帯でも桁数が決まっている（0から始まる10桁、携帯・050などは11桁）。
+   数字と漢数字がまざっても、かっこ・ハイフンなどの記号を除いて続いた数字なら電話番号と見なして数字に直す。
+   「一」は 1 か ー（区切り）かわからないので、桁数が合う読み方を選ぶ。頭の0が読めていない時（(九五)…）は足す */
+function telRun(m){
+  const D=c=>/[0-9]/.test(c)?c:/[〇零OoＯ]/.test(c)?"0":KNUM[c];
+  const cs=[...m], amb=[]; cs.forEach((c,i)=>{ if(c==="一") amb.push(i); }); if(amb.length>8) return m;
+  let best=null, bs=-1;
+  for(let mask=0;mask<(1<<amb.length);mask++){
+    const g=[]; let cur="";
+    cs.forEach((c,i)=>{ const k=amb.indexOf(i); const d=k>=0?((mask>>k&1)?null:"1"):D(c); if(d!=null&&d!==undefined) cur+=d; else if(cur){ g.push(cur); cur=""; } });
+    if(cur) g.push(cur);
+    if(!g.length) continue;
+    if(!/^0/.test(g[0])&&/^\s*[(（]/.test(m)) g[0]="0"+g[0];
+    const dg=g.join("");
+    const ok=/^0/.test(dg)&&(dg.length===10&&!/^0[789]0/.test(dg) || dg.length===11&&/^0[5789]0/.test(dg));
+    if(!ok||g.length>3) continue;
+    const sc=(g.length===3&&g[2].length===4?3:g.length===1?2:g.length===2&&g[1].length>=5?1:0)-amb.filter((_,k)=>mask>>k&1).length*0.01;
+    if(sc>bs){ bs=sc; best=g; }
+  }
+  if(!best) return m;
+  let g=best;
+  if(g.length===2){ const r=g[1]; g=[g[0],r.slice(0,-4),r.slice(-4)]; if(!g[1]) g=[best[0]+best[1]]; }
+  if(g.length===1){ const x=g[0]; g=/^0[5789]0/.test(x)?[x.slice(0,3),x.slice(3,7),x.slice(7)]:/^0120/.test(x)?[x.slice(0,4),x.slice(4,7),x.slice(7)]:/^0[36]/.test(x)?[x.slice(0,2),x.slice(2,6),x.slice(6)]:[x.slice(0,3),x.slice(3,6),x.slice(6)]; }
+  return " "+g.join("-")+" ";
+}
 const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5","六":"6","七":"7","八":"8","九":"9"};
 function normLine(t){
   return String(t).normalize("NFKC").replace(/攜/g,"携")
+    .replace(/(^|\s)[亍于干丁T〒テ]\s?([〇零一二三四五六七八九]{3})\s?[ー一\-−‐―—]?\s?([〇零一二三四五六七八九]{4})(?![〇零一二三四五六七八九])/g,(m0,a,x,y)=>a+"〒"+[...x+y].map(c=>KNUM[c]).join("").replace(/^(\d{3})/,"$1-")+" ")   // ver.1.21：〒八五〇ー〇〇三三（縦書きの漢数字の郵便番号）
+    .replace(/[(（]?[〇零0-9一二三四五六七八九][〇零OoＯ0-9一二三四五六七八九()（）\-ー―—−‐–|丨\s]{8,}[〇零0-9一二三四五六七八九]/g,m0=>{ const n=(m0.match(/[〇零OoＯ0-9一二三四五六七八九]/g)||[]).length; return n>=9&&n<=16?telRun(m0):m0; })   // ver.1.21
     .replace(/\(\s*[〇零OoＯ0-9一二三四五六七八九]{1,5}\s*\)\s*[〇零一二三四五六七八九0-9ー\-−‐―—|丨lI]{5,}/g,kanjiTel)   // ver.1.20：(〇九五)八三七ー八八八〇
     .replace(/[〇零一二三四五六七八九][〇零一二三四五六七八九ー\-−‐|丨lI]{6,}/g,kanjiNum)   // 縦書きの漢数字の電話番号・郵便番号（〇九五ー…）
     .replace(/(^|\s)[亍于干丁T〒]\s?(?=\d{3}\s?-?\s?\d{4}(?!\d))/g,"$1〒")   // 〒 を 亍・于 と読み違えた時
