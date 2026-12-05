@@ -132,7 +132,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.9（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.10（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -786,7 +786,7 @@ async function readCard(img,auto){
 const PHONE_RE=/(?:\+81[\s\-]?)?\(?0\d{1,4}\)?[\s\-]{0,2}\d{1,4}[\s\-]{0,2}\d{3,4}/g;
 const PREF="北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県";
 const CO_RE=/介護老人保健施設|介護老人福祉施設|特別養護老人ホーム|養護老人ホーム|有料老人ホーム|老人保健施設|老健|グループホーム|ナーシングホーム|ケアハウス|デイサービス|デイケア|訪問看護ステーション|訪問介護|居宅介護支援|地域包括支援センター|リハビリテーションセンター|福祉センター|保健所|株式会社|有限会社|合同会社|合資会社|\(株\)|\(有\)|㈱|㈲|医療法人|社会医療法人|社会福祉法人|学校法人|宗教法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人|独立行政法人|国立研究開発法人|地方独立行政法人|特定非営利活動法人|NPO法人|協同組合|生活協同組合|農業協同組合|漁業協同組合|信用金庫|信用組合|銀行|証券|保険|病院|医療センター|クリニック|医院|診療所|歯科|薬局|大学|学校|専門学校|研究所|事務所|協会|組合|商会|商店|工業|製作所|産業|建設|工務店|ホールディングス|グループ|市役所|町役場|村役場|県庁|府庁|都庁|役所|Co\.,?\s?Ltd|Inc\.?|Corp\.?|Corporation|Company|LLC|K\.K\./i;
-const TITLE_RE=/課長補佐|部長補佐|課長代理|部長代理|支店長代理|代表取締役|取締役|執行役員|代表理事|理事長|副理事長|理事|監事|会長|副会長|社長|副社長|専務|常務|本部長|事業部長|副部長|部長|次長|課長|係長|主任|主査|主幹|参事|室長|所長|支店長|支社長|店長|工場長|院長|副院長|事務長|看護部長|看護師長|師長|主任看護師|センター長|局長|顧問|相談役|社員|マネージャー|マネジャー|ディレクター|リーダー|チーフ|プロデューサー|コンサルタント|アドバイザー|スペシャリスト|エンジニア|担当|医師|歯科医師|看護師|薬剤師|理学療法士|作業療法士|言語聴覚士|義肢装具士|社会福祉士|介護福祉士|ケアマネジャー|介護支援専門員|管理栄養士|技師|教授|准教授|講師|助教|教諭|校長|教頭|弁護士|税理士|司法書士|行政書士|社会保険労務士|公認会計士|一級建築士|代表|President|CEO|COO|CFO|CTO|Director|Manager|Chief|Officer|Engineer|Sales/i;
+const TITLE_RE=/課長補佐|部長補佐|課長代理|部長代理|支店長代理|代表取締役|取締役|執行役員|代表理事|理事長|副理事長|理事|監事|会長|副会長|社長|副社長|専務|常務|本部長|事業部長|副部長|部長|次長|課長|係長|主任|主査|主幹|参事|室長|所長|支店長|支社長|店長|工場長|院長|副院長|事務長|看護部長|看護師長|師長|主任看護師|センター長|局長|顧問|相談役|社員|営業|査定士|コーディネーター|マネージャー|マネジャー|ディレクター|リーダー|チーフ|プロデューサー|コンサルタント|アドバイザー|スペシャリスト|エンジニア|担当|医師|歯科医師|看護師|薬剤師|理学療法士|作業療法士|言語聴覚士|義肢装具士|社会福祉士|介護福祉士|ケアマネジャー|介護支援専門員|管理栄養士|技師|教授|准教授|講師|助教|教諭|校長|教頭|弁護士|税理士|司法書士|行政書士|社会保険労務士|公認会計士|一級建築士|代表|President|CEO|COO|CFO|CTO|Director|Manager|Chief|Officer|Engineer|Sales/i;
 const TITLE_WORDS=TITLE_RE.source.split("|").filter(x=>/^[\u3400-\u9fff\u30a0-\u30ff]+$/.test(x)).sort((x,y)=>y.length-x.length);
 const TITLE_HEAD=new RegExp("^(?:"+TITLE_WORDS.join("|")+")"), TITLE_TAIL=new RegExp("(?:"+TITLE_WORDS.join("|")+")$");
 const DEPT_RE=/(本部|事業部|営業部|[^\s]{1,8}部|[^\s]{1,8}課|[^\s]{1,8}室|[^\s]{1,8}係|[^\s]{1,6}グループ|[^\s]{1,8}支店|[^\s]{1,8}支社|[^\s]{1,8}営業所|[^\s]{1,8}センター|[^\s]{1,6}科|[^\s]{1,6}病棟)$/;
@@ -823,7 +823,7 @@ function normLine(t){
     .replace(/[（]/g,"(").replace(/[）]/g,")").replace(/\s+/g," ").trim();
 }
 /* ver.1.6：認証マーク（ISO・bsi など）や ロゴの短いローマ字・数字だけの行はメモに入れない */
-const MEMO_JUNK=t=>/^[\x20-\x7e]+$/.test(t)&&!/\s/.test(t.trim()) || /anniversary|accredited|certified|registered|周年/i.test(t) || /ISO\s?\d|JIS\s?Q|ISMS|JQA|JACO|BSI|FM\s?\d{4,}|EMS\s?\d{4,}|QMS|プライバシーマーク|Pマーク/i.test(t) || (/^[\x20-\x7e]+$/.test(t) && !/[A-Za-z]{2,}\s[A-Za-z]{2,}\s/.test(t) && t.replace(/\s/g,"").length<=8);
+const MEMO_JUNK=t=>/^[\x20-\x7e]+$/.test(t)&&!/\s/.test(t.trim()) || /anniversary|accredited|certified|registered|周年|健康経営|KENKO|Investment for Health|ホワイト500|くるみん|えるぼし/i.test(t) || /ISO\s?\d|JIS\s?Q|ISMS|JQA|JACO|BSI|FM\s?\d{4,}|EMS\s?\d{4,}|QMS|プライバシーマーク|Pマーク/i.test(t) || (/^[\x20-\x7e]+$/.test(t) && !/[A-Za-z]{2,}\s[A-Za-z]{2,}\s/.test(t) && t.replace(/\s/g,"").length<=8);
 function parseCard(rows){
   const card={company:"",name:"",kana:"",title:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
   const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
@@ -836,7 +836,7 @@ function parseCard(rows){
     if(um){ setF("url",um[0],r.p); t=t.replace(um[0],"").replace(/URL|HP|Web|ホームページ/ig,""); }
     // 郵便番号
     const pm=t.match(/〒\s?(\d{3})\s?-?\s?(\d{4})/)||t.match(/(?:^|[^\d\-])(\d{3})-(\d{4})(?![\d\-])(?=.*(?:都|道|府|県|市|区|町|村|郡))/);
-    if(pm){ r.zip=`〒${pm[1]}-${pm[2]}`; t=t.replace(pm[0].replace(/^[^\d〒]/,""),"").trim().replace(/^[テ亍于干丁T〒]\s+/,""); }   // ver.1.8：〒 の読み違い「テ」を外す
+    if(pm){ r.zip=`〒${pm[1]}-${pm[2]}`; t=t.replace(pm[0].replace(/^[^\d〒]/,""),"").trim().replace(new RegExp(`^[テ亍于干丁T〒]\\s*(?=(${PREF})|\\s|$)`),"").trim(); }   // ver.1.8：〒 の読み違い「テ」を外す
     // 電話（印を見て 電話・携帯・FAX に分ける）
     PHONE_RE.lastIndex=0; let m; const found=[];
     while((m=PHONE_RE.exec(t))){ const dg=pdigits(m[0]); if(dg.length<10||dg.length>11) continue; found.push({s:m[0],i:m.index,dg}); }
@@ -888,7 +888,7 @@ function parseCard(rows){
   for(const r of R){ if(r.used||!r.left) continue;
     let toks=r.left.split(" ").filter(w=>w&&!/^[\dA-Za-z.,:;'"`|_\-・]$/.test(w)), tl=[], nm=[];
     // ver.1.8：「津蔵裕一 30」「つぐら ひろかず th」のように、となりの飾り（30th など）がくっついた時は外す
-    if(toks.some(w=>/[\u3040-\u30ff\u3400-\u9fff]/.test(w))) toks=toks.filter(w=>!/^(\d{1,3}|[a-z]{1,3}|\d{1,3}(st|nd|rd|th))$/.test(w));   // ver.1.5：汚れを読んだ1字（6 など）は外す
+    if(toks.some(w=>/[\u3040-\u30ff\u3400-\u9fff]/.test(w))) toks=toks.filter(w=>!/^(\d{1,4}|[a-z]{1,3}|\d{1,3}(st|nd|rd|th)|[A-Za-z]+)$/.test(w));   // ver.1.10：「2025 古場雅人」の年や、となりのロゴの英語も外す   // ver.1.5：汚れを読んだ1字（6 など）は外す
     for(let w of toks){
       // 「代表取締役田中誠」のように役職と名前がくっついている時は、前後の役職を切り離す
       if(/^[\u3400-\u9fff\u3040-\u30ff々ヶ]+$/.test(w)){ let pre="",suf="",m;
