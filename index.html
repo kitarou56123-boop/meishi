@@ -132,7 +132,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.5（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.6（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -445,8 +445,7 @@ async function readFile(file){
 }
 $("eRot").onclick=async()=>{ if(!PHOTO) return; ROT=(ROT+90)%360; try{ await readPhoto(true); }catch(e){ busy(false); alert("読み取れませんでした。"); } };
 async function readPhoto(manualRot){
-  const first=!v5Sess||!v5Det;
-  busy(true,"読み取り中…",first?"はじめての時は読み取りの部品（約25MB）を取り込むので、1分ほどかかります":"");
+  busy(true,"読み取り中…","");   // ver.1.6：「はじめての時は…」は出さない
   await loadV5Det();
   busy(true,"読み取り中…","");
   const src=ROT?toCanvas(PHOTO,2400,ROT):PHOTO; src.framed=PHOTO.framed;
