@@ -42,7 +42,7 @@ header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
 .empty b{display:block;color:var(--ink);font-size:1.1rem;margin-bottom:6px}
 .bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
 .big{border:0;border-radius:999px;padding:13px 22px;font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer}
-.big.pri{background:var(--accent);color:var(--accentInk);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.big.pri{min-width:62%;justify-content:center;background:var(--accent);color:var(--accentInk);box-shadow:0 3px 10px rgba(0,0,0,.18)}
 .big.sec{background:var(--surface);border:1px solid var(--line)}
 .view{display:none}.view.on{display:block}
 .back{border:0;background:transparent;color:var(--accent);font-size:1rem;padding:6px 0;display:flex;align-items:center;gap:4px;cursor:pointer}
@@ -136,7 +136,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.13（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.14（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -179,7 +179,7 @@ table.info a{color:var(--mail)}
 <section id="vHelp" class="view">
   <button class="back" data-back>‹ 一覧へ</button>
   <div class="card help">
-    <p><b>名刺を入れる</b><br>下の「名刺を撮る」を押すと、名刺の形の白い枠が出ます。名刺を枠に合わせて、まっすぐ上から撮ってください。横書きの名刺は、上を右に向けて縦長の枠に合わせてください（大きく写ってよく読めます。逆向きに置いても、向きは自動で直します）。スマホの中の写真から入れる時は「写真から」を押します。</p>
+    <p><b>名刺を入れる</b><br>下の「名刺を撮る」を押すと、名刺の形の白い枠が出ます。名刺を枠に合わせて、まっすぐ上から撮ってください。横書きの名刺は、上を右に向けて縦長の枠に合わせてください（大きく写ってよく読めます。逆向きに置いても、向きは自動で直します）。</p>
     <p><b>保存されるもの</b><br>読み取った文字と、小さく縮めた控え画像（1枚 約15KB）だけです。撮った写真そのものは残りません。名刺の情報はこのスマホの中だけに保存され、どこにも送られません。</p>
     <p><b>予備の保存（大切）</b><br>アプリを消したりスマホを替えたりすると、名刺も消えます。ときどき右上の「⋯」→「予備を保存する」で書き出して、Googleドライブなどに置いてください。新しいスマホでは「予備から戻す」で元に戻せます。</p>
     <p><b>はじめて読み取る時</b><br>読み取りの部品（約25MB）を取り込むので、1分ほどかかります。2回目からは電波がなくても読めます。Wi-Fiのある所で最初の1枚を読むのがおすすめです。</p>
@@ -189,7 +189,6 @@ table.info a{color:var(--mail)}
 
 <div class="bottom" id="bottom">
   <button class="big pri" id="shotBtn">📷 名刺を撮る</button>
-  <button class="big sec" id="pickBtn">🖼 写真から</button>
 </div>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fPick" accept="image/*" hidden>
@@ -426,7 +425,6 @@ $("camShot").onclick=async()=>{
   PHOTO=c; ROT=0;
   try{ await readPhoto(); }catch(e){ console.error(e); busy(false); alert("読み取れませんでした。\n"+(e&&e.message||e)+"\n\n電波のある所で、もう一度お試しください。"); }
 };
-$("pickBtn").onclick=()=>{ $("fPick").value=""; $("fPick").click(); };
 $("fCam").onchange=$("fPick").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); };
 async function loadImage(file){
   const u=URL.createObjectURL(file);
