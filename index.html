@@ -153,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.21（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.22（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -346,7 +346,7 @@ function openEdit(c,opt,replace){
     const grow=multi||k==="company"||k==="title"||k==="name"||k==="email"||k==="url";   /* ver.1.13：長いメール・ホームページは下に折り返す */
     const i=document.createElement(grow?"textarea":"input"); i.id="f_"+k; i.value=c[k]||""; if(grow){ i.rows=1; i.classList.add("grow"); if(!multi) i.addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); }); }
     if(k==="tel"||k==="mobile"||k==="fax") i.inputMode="tel"; if(k==="email"){ i.inputMode="email"; i.autocapitalize="off"; } if(k==="url") i.autocapitalize="off";
-    if(k==="kana") i.placeholder="やまだ たろう"; if(k==="zip"){ i.inputMode="numeric"; i.placeholder="123-4567"; i.addEventListener("change",()=>zipFill(i)); }
+    if(k==="kana") i.placeholder="やまだ たろう"; if(k==="zip"){ i.inputMode="numeric"; i.placeholder="123-4567"; i.addEventListener("change",()=>zipFill(i)); } if(k==="addr") i.addEventListener("change",()=>addrFill(i));
     if((EDITOPT.warn||[]).includes(k)) i.classList.add("warn");
     i.addEventListener("input",()=>{ i.classList.remove("warn"); if(k==="name"||k==="email") checkDup(); });
     f.append(l,i);
@@ -442,6 +442,7 @@ $("tsBtns").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b) retu
   el.dispatchEvent(new Event("input"));
   if(k==="name") fillKana(true);
   if(k==="zip") zipFill(el);
+  if(k==="addr") addrFill(el);
   TSEL=[]; paintSel(); closeSheet();
   toast(`${b.textContent}に入れました`); };
 addEventListener("popstate",()=>closeSheet());
@@ -462,6 +463,7 @@ function renderChips(){
     el.dispatchEvent(new Event("input"));
     if(k==="name") fillKana(true);
     if(k==="zip") zipFill(el);
+    if(k==="addr") addrFill(el);
     toast(`${b.textContent}に入れました`); };
 }
 function formVals(){ const o={}; for(const [k] of FIELDS) o[k]=$("f_"+k).value.trim(); return o; }
@@ -607,6 +609,12 @@ async function fixAddrByZip(card,warn){
   const num=a.match(/[0-9０-９][0-9０-９\-－ー―—一丁目番地号の]*.*$/);
   card.addr=head+town+(num?num[0]:"");
   if(!warn.includes("addr")) warn.push("addr");
+}
+/* ver.1.22：直す画面で住所を入れた（直した）時、郵便番号が空なら住所から郵便番号を入れる */
+async function addrFill(i){
+  const zf=$("f_zip"); if(!zf||zf.value.trim()||!i.value.trim()) return;
+  const c={addr:i.value.trim(),zip:""}, w=[]; await zipFromAddr(c,w); if(!c.zip) return;
+  zf.value=c.zip; zf.classList.toggle("warn",w.includes("zip")); i.value=c.addr; i.dispatchEvent(new Event("input")); toast("住所から郵便番号を入れました");
 }
 /* 直す画面で郵便番号を入れた時：住所が空なら、町名まで入れる */
 async function zipFill(i){
