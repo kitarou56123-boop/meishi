@@ -136,7 +136,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.15（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.16（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -225,7 +225,9 @@ const dbAll=()=>new Promise((res,rej)=>{ const r=tx("readonly").getAll(); r.onsu
 const dbPut=c=>new Promise((res,rej)=>{ const r=tx("readwrite").put(c); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
 const dbDel=id=>new Promise((res,rej)=>{ const r=tx("readwrite").delete(id); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
 let CARDS=[];
-async function reload(){ CARDS=await dbAll(); renderList(); }
+/* ver.1.16：前の版で住所の頭に入れていた郵便番号を、郵便番号の枠に分ける（表示の上だけ。直して保存すると、そのまま残る） */
+function splitZip(c){ if(!c.zip&&c.addr){ const m=String(c.addr).match(/^\s*〒?\s*(\d{3}(?:-?\d{4}|-\d{2})?)(?!\d)\s*/); if(m){ c.zip=m[1].replace(/^(\d{3})(\d{4})$/,"$1-$2"); c.addr=c.addr.slice(m[0].length); } } return c; }
+async function reload(){ CARDS=(await dbAll()).map(splitZip); renderList(); }
 try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}   // スマホが勝手に消さないように頼んでおく
 
 /* 控え画像は ArrayBuffer で持つ（iPhone でも確実に保存できる形）。表示する時だけ URL にする */
@@ -237,7 +239,7 @@ function dropURL(id){ const u=urlCache.get(id); if(u){ URL.revokeObjectURL(u); u
 /* ---------- 検索用に文字をそろえる（全角半角・カタカナひらがな・空白） ---------- */
 const kata2hira=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 const fold=s=>kata2hira(String(s||"").normalize("NFKC").toLowerCase()).replace(/[\s\-‐ー−()（）・.,、。]/g,"");
-const hay=c=>fold([c.company,c.name,c.kana,c.title,c.addr,c.tel,c.mobile,c.fax,c.email,c.url,c.memo,c.raw].join(" "));
+const hay=c=>fold([c.company,c.name,c.kana,c.title,c.zip,c.addr,c.tel,c.mobile,c.fax,c.email,c.url,c.memo,c.raw].join(" "));
 
 /* ---------- 一覧 ---------- */
 let sortBy="new";
@@ -284,7 +286,7 @@ function openDetail(id,replace){
   setAct($("aMob"),"tel:"+digits(c.mobile),!!digits(c.mobile));
   setAct($("aMail"),"mailto:"+encodeURIComponent((c.email||"").trim()).replace(/%40/g,"@"),!!(c.email||"").includes("@"));
   setAct($("aMap"),"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent((c.addr||"").replace(/^〒?\s*\d{3}-?\d{4}\s*/,"")),!!(c.addr||"").trim());
-  const rows=[["住所",c.addr],["電話",c.tel,"tel:"+digits(c.tel)],["携帯",c.mobile,"tel:"+digits(c.mobile)],["FAX",c.fax],["メール",c.email,"mailto:"+(c.email||"").trim()],["ホームページ",c.url,/^https?:/i.test(c.url||"")?c.url:"https://"+(c.url||"")],["メモ",c.memo]];
+  const rows=[["郵便番号",c.zip?"〒"+c.zip:""],["住所",c.addr],["電話",c.tel,"tel:"+digits(c.tel)],["携帯",c.mobile,"tel:"+digits(c.mobile)],["FAX",c.fax],["メール",c.email,"mailto:"+(c.email||"").trim()],["ホームページ",c.url,/^https?:/i.test(c.url||"")?c.url:"https://"+(c.url||"")],["メモ",c.memo]];
   $("dInfo").innerHTML=rows.filter(r=>(r[1]||"").trim()).map(r=>`<tr><td>${r[0]}</td><td>${r[2]?`<a href="${esc(r[2])}"${r[0]==="ホームページ"?' target="_blank" rel="noopener"':""}>${esc(r[1])}</a>`:esc(r[1]).replace(/\n/g,"<br>")}</td></tr>`).join("")
     +`<tr><td>登録日</td><td>${new Date(c.created||Date.now()).toLocaleDateString("ja-JP")}</td></tr>`;
   if(replace) { history.replaceState({v:"vDetail"},""); show("vDetail"); } else show("vDetail",true);
@@ -301,7 +303,7 @@ $("dVcf").onclick=async()=>{ const c=CUR; if(!c) return;
   if(c.kana){ v.push(`X-PHONETIC-LAST-NAME:${e(kn[0])}`); if(kn[1]) v.push(`X-PHONETIC-FIRST-NAME:${e(kn.slice(1).join(" "))}`); }
   if(c.company) v.push(`ORG:${e(c.company)}`); if(c.title) v.push(`TITLE:${e(c.title)}`);
   if(c.tel) v.push(`TEL;TYPE=WORK,VOICE:${digits(c.tel)}`); if(c.mobile) v.push(`TEL;TYPE=CELL:${digits(c.mobile)}`); if(c.fax) v.push(`TEL;TYPE=WORK,FAX:${digits(c.fax)}`);
-  if(c.email) v.push(`EMAIL;TYPE=WORK:${c.email.trim()}`); if(c.addr) v.push(`ADR;TYPE=WORK:;;${e(c.addr)};;;;`); if(c.url) v.push(`URL:${c.url}`);
+  if(c.email) v.push(`EMAIL;TYPE=WORK:${c.email.trim()}`); if(c.addr||c.zip) v.push(`ADR;TYPE=WORK:;;${e(c.addr)};;;${e(c.zip)};`); if(c.url) v.push(`URL:${c.url}`);
   v.push("END:VCARD");
   await giveFile(new Blob([v.join("\r\n")],{type:"text/vcard"}),(c.name||"meishi").replace(/[\\/:*?"<>|\s]/g,"")+".vcf","連絡先");
 };
@@ -314,7 +316,7 @@ async function giveFile(blob,name,title){
 }
 
 /* ---------- 確認・直す画面 ---------- */
-const FIELDS=[["company","社名"],["kana","よみ"],["name","名前"],["title","役職"],["addr","住所",1],["tel","電話"],["mobile","携帯"],["fax","FAX"],["email","メール"],["url","ホームページ"],["memo","メモ",1]];
+const FIELDS=[["company","社名"],["kana","よみ"],["name","名前"],["title","役職"],["zip","郵便番号"],["addr","住所",1],["tel","電話"],["mobile","携帯"],["fax","FAX"],["email","メール"],["url","ホームページ"],["memo","メモ",1]];
 let EDIT=null, EDITOPT=null, PHOTO=null, ROT=0;
 function openEdit(c,opt,replace){
   EDIT=c; EDITOPT=opt||{};
@@ -324,7 +326,7 @@ function openEdit(c,opt,replace){
     const grow=multi||k==="company"||k==="title"||k==="name"||k==="email"||k==="url";   /* ver.1.13：長いメール・ホームページは下に折り返す */
     const i=document.createElement(grow?"textarea":"input"); i.id="f_"+k; i.value=c[k]||""; if(grow){ i.rows=1; i.classList.add("grow"); if(!multi) i.addEventListener("keydown",e=>{ if(e.key==="Enter") e.preventDefault(); }); }
     if(k==="tel"||k==="mobile"||k==="fax") i.inputMode="tel"; if(k==="email"){ i.inputMode="email"; i.autocapitalize="off"; } if(k==="url") i.autocapitalize="off";
-    if(k==="kana") i.placeholder="やまだ たろう";
+    if(k==="kana") i.placeholder="やまだ たろう"; if(k==="zip"){ i.inputMode="numeric"; i.placeholder="123-4567"; i.addEventListener("change",()=>zipFill(i)); }
     if((EDITOPT.warn||[]).includes(k)) i.classList.add("warn");
     i.addEventListener("input",()=>{ i.classList.remove("warn"); if(k==="name"||k==="email") checkDup(); });
     f.append(l,i);
@@ -351,9 +353,11 @@ function renderChips(){
   $("assign").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b||chipSel==null) return; const k=b.dataset.k, el=$("f_"+k);
     let v=chipSel; if(k==="tel"||k==="mobile"||k==="fax"){ const m=v.normalize("NFKC").match(PHONE_RE); if(m) v=fmtPhone(m[0]); }
     if(k==="email"){ const m=findEmail(v); if(m) v=m; }
+    if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
     el.value=(k==="addr"||k==="memo")&&el.value.trim()?el.value.trim()+(k==="addr"?" ":"\n")+v:v; el.classList.remove("warn");
     el.dispatchEvent(new Event("input"));
     if(k==="name") fillKana(true);
+    if(k==="zip") zipFill(el);
     toast(`${b.textContent}に入れました`); };
 }
 function formVals(){ const o={}; for(const [k] of FIELDS) o[k]=$("f_"+k).value.trim(); return o; }
@@ -443,17 +447,53 @@ async function readFile(file){
   catch(e){ console.error(e); busy(false); alert("読み取れませんでした。\n"+(e&&e.message||e)+"\n\n電波のある所で、もう一度お試しください。"); }
 }
 $("eRot").onclick=async()=>{ if(!PHOTO) return; ROT=(ROT+90)%360; try{ await readPhoto(true); }catch(e){ busy(false); alert("読み取れませんでした。"); } };
+/* ---------- ver.1.16：郵便番号から住所（日本郵便の郵便番号データ 2026年12月版。会社ごとの個別番号も入れた） ----------
+   郵便番号がわかれば、都道府県・市区町村・町名は表から確実に出す。番地より後ろは読み取った文字を使う */
+let ZIP=null, zipP=null;
+function loadZip(){
+  if(!zipP) zipP=(async()=>{ const b=await getData("zip-2026-12.bin");
+    const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text(), L=t.split("\n"), n=+L[0], C=L.slice(1,n+1).map(x=>x.split("\t")), m=new Map();
+    for(let i=n+1;i<L.length;i++){ const [z,ci,tw]=L[i].split("\t"); m.set(z,[C[+ci][0],C[+ci][1],tw||""]); }
+    ZIP=m; })().catch(e=>{ zipP=null; throw e; });
+  return zipP;
+}
+const zipDigits=z=>String(z||"").normalize("NFKC").replace(/\D/g,"");
+const zipFmt=d=>d.slice(0,3)+"-"+d.slice(3);
+async function zipLook(z){ const d=zipDigits(z); if(d.length!==7) return null; try{ await loadZip(); }catch(e){ return null; } const e=ZIP.get(d); return e?{pref:e[0],city:e[1],town:e[2],d}:null; }
+async function fixAddrByZip(card,warn){
+  const z=await zipLook(card.zip);
+  if(!z){ if(card.zip&&zipDigits(card.zip).length===7&&ZIP&&!warn.includes("zip")) warn.push("zip"); return; }
+  card.zip=zipFmt(z.d); const wz=warn.indexOf("zip"); if(wz>=0) warn.splice(wz,1);   // 表にある番号なので確か
+  const sq=s=>String(s||"").replace(/\s+/g,""), a=String(card.addr||"").trim(), A=sq(a), town=z.town, head=z.pref+z.city;
+  const at=(key)=>{ const K=sq(key); if(!K) return null; const j=A.indexOf(K); if(j<0) return null; let c=0,i=0; for(;i<a.length&&c<j+K.length;i++) if(!/\s/.test(a[i])) c++; return a.slice(i).trim(); };
+  let rest=null;
+  if(town){ rest=at(town); if(rest===null&&town.length>=4) rest=at(town.slice(-3)); }
+  if(rest!==null){ card.addr=head+town+rest; return; }
+  rest=at(z.city);
+  if(rest!==null){ card.addr=head+rest; return; }
+  // 町名・市の名前が読めていない時：表の町名まで＋読み取った番地（数字から後ろ）。自信なしの印を付ける
+  const num=a.match(/[0-9０-９][0-9０-９\-－ー―—一丁目番地号の]*.*$/);
+  card.addr=head+town+(num?num[0]:"");
+  if(!warn.includes("addr")) warn.push("addr");
+}
+/* 直す画面で郵便番号を入れた時：住所が空なら、町名まで入れる */
+async function zipFill(i){
+  const z=await zipLook(i.value); if(!z){ if(zipDigits(i.value).length===7) toast("この郵便番号は見つかりません"); return; }
+  i.value=zipFmt(z.d); const ad=$("f_addr");
+  if(ad&&!ad.value.trim()){ ad.value=z.pref+z.city+z.town; ad.dispatchEvent(new Event("input")); toast("住所を町名まで入れました"); }
+}
 async function readPhoto(manualRot){
   busy(true,"読み取り中…","");   // ver.1.6：「はじめての時は…」は出さない
   // ver.1.11：画面に「読み取り中…」が描かれるのを待ってから読む（部品が取り込み済みだと、描く前に重い読み取りが始まって出なかった）
   await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(ok,30))));
-  await loadV5Det();
+  await loadV5Det(); loadZip().catch(()=>{});   // 郵便番号の表も読み込んでおく
   const src=ROT?toCanvas(PHOTO,2400,ROT):PHOTO; src.framed=PHOTO.framed;
   let r=await readCard(src,!manualRot);
   if(r.rot) ROT=(ROT+r.rot)%360;
   /* ver.1.4：名刺が斜めに写っていたら、まっすぐに直してから読み直す（斜めのままだと行の分け方がずれる） */
   if(r.crop&&r.crop.ang&&Math.abs(r.crop.ang)>=1.5){ const st=tiltCanvas(r.canvas,r.crop.ang); st.framed=src.framed; const r2=await readCard(st,false); if(r2.rows.length) r=r2; }
   const parsed=parseCard(r.rows);
+  await fixAddrByZip(parsed.card,parsed.warn);
   const thumb=await makeThumb(r.canvas,r.crop);
   busy(false);
   const c=Object.assign({},parsed.card,{raw:r.rows.map(x=>x.t).join("\n"),img:thumb.buf,imgType:"image/jpeg"});
@@ -860,7 +900,7 @@ function normLine(t){
 /* ver.1.6：認証マーク（ISO・bsi など）や ロゴの短いローマ字・数字だけの行はメモに入れない */
 const MEMO_JUNK=t=>/^[\x20-\x7e]+$/.test(t)&&!/\s/.test(t.trim()) || /anniversary|accredited|certified|registered|周年|健康経営|KENKO|Investment for Health|ホワイト500|くるみん|えるぼし/i.test(t) || /ISO\s?\d|JIS\s?Q|ISMS|JQA|JACO|BSI|FM\s?\d{4,}|EMS\s?\d{4,}|QMS|プライバシーマーク|Pマーク/i.test(t) || (/^[\x20-\x7e]+$/.test(t) && !/[A-Za-z]{2,}\s[A-Za-z]{2,}\s/.test(t) && t.replace(/\s/g,"").length<=8);
 function parseCard(rows){
-  const card={company:"",name:"",kana:"",title:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
+  const card={company:"",name:"",kana:"",title:"",zip:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
   const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
   const setF=(k,v,p)=>{ if(!v) return; if(!card[k]){ card[k]=v; conf[k]=p; } else if(k==="tel"||k==="mobile"||k==="fax"||k==="email"){ if(!card[k].includes(v)) memo.push(({tel:"電話",mobile:"携帯",fax:"FAX",email:"メール"})[k]+"："+v); } };
   /* 1) メール・ホームページ・電話・郵便番号を取り出す */
@@ -898,7 +938,8 @@ function parseCard(rows){
     const isA=(r.zip&&(r.left===""||ADDR_RE.test(r.left)||/[都道府県市区町村]/.test(r.left))) || (new RegExp(PREF).test(r.left)&&/\d|丁目|番/.test(r.left)) || (/[市区町村郡]/.test(r.left)&&/\d|丁目|番地/.test(r.left)&&!CO_RE.test(r.left));
     if(!isA) continue;
     if(card.addr){ if(r.zip||new RegExp(PREF).test(r.left)) { memo.push("住所："+[r.zip,r.left].filter(Boolean).join(" ")); r.used=1; } continue; }
-    let a=[r.zip,r.left.replace(/^(住所|所在地|本社|本店|支店|工場|営業所|Address)[\s:：]*/,"")].filter(Boolean).join(" ");
+    if(r.zip){ card.zip=r.zip.replace(/^〒/,""); conf.zip=r.p; }
+    let a=[r.left.replace(/^(住所|所在地|本社|本店|支店|工場|営業所|Address)[\s:：]*/,"")].filter(Boolean).join(" ");
     r.used=1; ai=i; let p=r.p;
     // 次の行：〒だけの行の後の住所、またはビル名・階
     for(let j=i+1;j<=i+2&&j<R.length;j++){ const nx=R[j]; if(nx.used||!nx.left||TITLE_RE.test(nx.left)) break;
@@ -971,7 +1012,7 @@ function parseCard(rows){
   /* 6) 残りはメモ（ローマ字の社名・キャッチコピーなど） */
   for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2&&!MEMO_JUNK(t)) memo.push(t); }
   card.memo=memo.join("\n");
-  const warn=["company","name","title","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
+  const warn=["company","name","title","zip","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
   for(const k of ["company","name"]) if(!card[k]) warn.push(k);
   return {card,warn};
 }
