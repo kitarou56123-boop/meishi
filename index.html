@@ -46,6 +46,10 @@ header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
 .big.sec{background:var(--surface);border:1px solid var(--line)}
 .view{display:none}.view.on{display:block}
 .back{border:0;background:transparent;color:var(--accent);font-size:1rem;padding:6px 0;display:flex;align-items:center;gap:4px;cursor:pointer}
+/* ver.1.29：「一覧へ戻る」は、いかにもボタンに見える形（白い地に茶色の枠） */
+.back.btnback{display:inline-flex;background:var(--surface);border:2px solid var(--accent);border-radius:12px;padding:7px 16px 7px 11px;font-weight:700;font-size:1.05rem;box-shadow:0 2px 4px rgba(80,45,10,.18);margin:2px 0 4px}
+.back.btnback b{font-size:1.35rem;line-height:1;margin-top:-2px}
+.back.btnback:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(80,45,10,.2)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
 .photo{width:100%;border-radius:8px;display:block;border:1px solid var(--line);background:var(--line)}
 .dco{color:var(--sub);font-size:.9rem;margin-top:10px}
@@ -153,12 +157,12 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.28（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.29（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
 <section id="vDetail" class="view">
-  <button class="back" data-back>‹ 一覧へ</button>
+  <button class="back btnback" data-back><b>‹</b> 一覧へ戻る</button>
   <div class="card">
     <img id="dPhoto" class="photo" alt="名刺の控え画像">
     <div class="dco" id="dCo"></div>
@@ -197,7 +201,7 @@ table.info a{color:var(--mail)}
   <div class="r2"><button id="tsClear">選び直す</button><button id="tsX">✕ やめる</button></div></div>
 
 <section id="vHelp" class="view">
-  <button class="back" data-back>‹ 一覧へ</button>
+  <button class="back btnback" data-back><b>‹</b> 一覧へ戻る</button>
   <div class="card help">
     <p><b>名刺を入れる</b><br>下の「名刺を撮る」を押すと、名刺の形の白い枠が出ます。名刺を枠に合わせて、まっすぐ上から撮ってください。横書きの名刺は、上を右に向けて縦長の枠に合わせてください（大きく写ってよく読めます。逆向きに置いても、向きは自動で直します）。</p>
     <p><b>保存されるもの</b><br>読み取った文字と、小さく縮めた控え画像（1枚 約15KB）だけです。撮った写真そのものは残りません。名刺の情報はこのスマホの中だけに保存され、どこにも送られません。</p>
