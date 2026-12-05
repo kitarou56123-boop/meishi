@@ -91,6 +91,15 @@ table.info a{color:var(--mail)}
 #menu .sheet button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:14px 12px;font-size:1rem;border-radius:10px;cursor:pointer}
 #menu .sheet button:active{background:var(--bg)}
 #menu .sheet small{display:block;color:var(--sub);font-size:.8rem}
+/* ver.1.4：オープニング（控えめに ossan） */
+#splash{position:fixed;inset:0;z-index:100;background:#24425e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .45s}
+#splash.off{opacity:0;pointer-events:none}
+#splash img{width:104px;height:104px;border-radius:22px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#splash .t{color:#fff;font-size:1.7rem;font-weight:700;letter-spacing:.2em;margin-top:8px}
+.ossan{font-family:Georgia,"Times New Roman",serif;font-style:italic;letter-spacing:.18em;font-size:.78rem}
+#splash .ossan{color:rgba(255,255,255,.5)}
+.sig{text-align:center;color:var(--muted);opacity:.7;margin-top:18px}
+.sig+.ver{margin-top:2px}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;white-space:nowrap}
 #toast.on{opacity:1}
 .ver{text-align:center;color:var(--muted);font-size:.75rem;margin-top:18px}
@@ -112,6 +121,7 @@ table.info a{color:var(--mail)}
 </style>
 </head>
 <body>
+<div id="splash"><img src="icon-192.png" alt=""><div class="t">名刺</div><div class="ossan">ossan</div></div>
 <div class="wrap">
 
 <!-- 一覧 -->
@@ -120,7 +130,8 @@ table.info a{color:var(--mail)}
   <div class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="社名・名前・よみ・電話で探す" autocomplete="off"><button class="x" id="qx" aria-label="消す" hidden>✕</button></div>
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
-  <div class="ver" id="ver">ver.1.3（2026-12-05）</div>
+  <div class="sig ossan">ossan</div>
+  <div class="ver" id="ver">ver.1.4（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -438,8 +449,10 @@ async function readPhoto(manualRot){
   await loadV5Det();
   busy(true,"読み取り中…","");
   const src=ROT?toCanvas(PHOTO,2400,ROT):PHOTO; src.framed=PHOTO.framed;
-  const r=await readCard(src,!manualRot);
+  let r=await readCard(src,!manualRot);
   if(r.rot) ROT=(ROT+r.rot)%360;
+  /* ver.1.4：名刺が斜めに写っていたら、まっすぐに直してから読み直す（斜めのままだと行の分け方がずれる） */
+  if(r.crop&&r.crop.ang&&Math.abs(r.crop.ang)>=1.5){ const st=tiltCanvas(r.canvas,r.crop.ang); st.framed=src.framed; const r2=await readCard(st,false); if(r2.rows.length) r=r2; }
   const parsed=parseCard(r.rows);
   const thumb=await makeThumb(r.canvas,r.crop);
   busy(false);
@@ -448,11 +461,17 @@ async function readPhoto(manualRot){
   fillKana(false);
 }
 /* 控え画像：字のある所（＝名刺）を切り出して、長い辺 480px・画質60% の JPEG に（約15KB） */
+function tiltCanvas(cv,deg){
+  const t=-deg*Math.PI/180, W=cv.width, H=cv.height, nw=Math.ceil(Math.abs(W*Math.cos(t))+Math.abs(H*Math.sin(t))), nh=Math.ceil(Math.abs(W*Math.sin(t))+Math.abs(H*Math.cos(t)));
+  const o=document.createElement("canvas"); o.width=nw; o.height=nh; const g=o.getContext("2d"); g.translate(nw/2,nh/2); g.rotate(t); g.drawImage(cv,-W/2,-H/2); return o;
+}
 async function makeThumb(cv,crop){
-  let {x0,y0,x1,y1}=crop||{x0:0,y0:0,x1:cv.width,y1:cv.height};
+  let {x0,y0,x1,y1,ang}=crop||{x0:0,y0:0,x1:cv.width,y1:cv.height};
   const w=x1-x0,h=y1-y0,k=Math.min(1,480/Math.max(w,h));
   const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
-  const g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(cv,x0,y0,w,h,0,0,c.width,c.height);
+  const g=c.getContext("2d"); g.imageSmoothingQuality="high";
+  if(ang){ g.scale(k,k); g.translate(-x0,-y0); g.translate(cv.width/2,cv.height/2); g.rotate(-ang*Math.PI/180); g.translate(-cv.width/2,-cv.height/2); g.drawImage(cv,0,0); }   // ver.1.4：傾きをまっすぐに直す
+  else g.drawImage(cv,x0,y0,w,h,0,0,c.width,c.height);
   let q=0.6, b=await new Promise(r=>c.toBlob(r,"image/jpeg",q));
   while(b&&b.size>24000&&q>0.35){ q-=0.1; b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); }
   return {buf:await b.arrayBuffer()};
@@ -688,6 +707,41 @@ async function pickTallMode(img,boxes){
     sc.v+=(await v5ReadColumn(c)).pa; sc.r90+=(await v5Line(rot90(c,90))).pa; sc.r270+=(await v5Line(rot90(c,270))).pa; }
   return Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
 }
+/* ver.1.4：名刺の紙を見つける。明るさで紙と背景を分け（大津の方法）、字の場所を一番多く含む明るいかたまりの外枠を名刺とする */
+function findCard(cv,items){
+  if(!items.length) return null;
+  const k=Math.min(1,320/Math.max(cv.width,cv.height)), w=Math.max(1,Math.round(cv.width*k)), h=Math.max(1,Math.round(cv.height*k));
+  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(cv,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, n=w*h, gray=new Uint8Array(n), hist=new Array(256).fill(0);
+  for(let i=0;i<n;i++){ const v=(d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114)|0; gray[i]=v; hist[v]++; }
+  let sum=0; for(let i=0;i<256;i++) sum+=i*hist[i];
+  let sB=0,wB=0,best=0,th=128; for(let i=0;i<256;i++){ wB+=hist[i]; if(!wB) continue; const wF=n-wB; if(!wF) break; sB+=i*hist[i]; const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; th=i; } }
+  // 明るい所（紙）。字は暗いので、近くの字の穴は少し広げてうめる
+  const on=new Uint8Array(n); for(let i=0;i<n;i++) on[i]=gray[i]>th?1:0;
+  const lab=new Int32Array(n).fill(-1), comps=[];
+  for(let i=0;i<n;i++){ if(!on[i]||lab[i]>=0) continue; const id=comps.length, st=[i]; lab[i]=id; let x0=w,y0=h,x1=0,y1=0,a=0;
+    while(st.length){ const q=st.pop(), qx=q%w, qy=(q-qx)/w; a++; if(qx<x0)x0=qx; if(qx>x1)x1=qx; if(qy<y0)y0=qy; if(qy>y1)y1=qy;
+      for(const r of [q-1,q+1,q-w,q+w]){ if(r<0||r>=n||!on[r]||lab[r]>=0) continue; if((r===q-1&&qx===0)||(r===q+1&&qx===w-1)) continue; lab[r]=id; st.push(r); } }
+    comps.push({x0,y0,x1,y1,a}); }
+  // 字の場所の真ん中が、どのかたまりの外枠に入っているかを数える
+  let bi=-1,bs=0;
+  comps.forEach((cp,i)=>{ if(cp.a<n*0.08) return; let inside=0; for(const it of items){ const mx=(it.x0+it.x1)/2*k, my=(it.y0+it.y1)/2*k; if(mx>=cp.x0&&mx<=cp.x1&&my>=cp.y0&&my<=cp.y1) inside++; }
+    const sc=inside/items.length; if(sc>bs+1e-9||(Math.abs(sc-bs)<1e-9&&bi>=0&&cp.a>comps[bi].a)){ bs=sc; bi=i; } });
+  if(bi<0||bs<0.8) return null;
+  const cp=comps[bi], bw=(cp.x1-cp.x0+1)/k, bh=(cp.y1-cp.y0+1)/k;
+  if(bw*bh>cv.width*cv.height*0.97) return null;              // 画面全体が明るい（背景も白い）時は、字の場所で切る
+  /* ver.1.4：名刺の傾きを調べる。紙のふちの点を少しずつ回して、囲む四角が一番小さくなる角度が名刺の傾き */
+  const edge=[];
+  for(let y=cp.y0;y<=cp.y1;y++) for(let x=cp.x0;x<=cp.x1;x++){ const i=y*w+x; if(lab[i]!==bi) continue;
+    if(x===0||y===0||x===w-1||y===h-1||lab[i-1]!==bi||lab[i+1]!==bi||lab[i-w]!==bi||lab[i+w]!==bi) edge.push(x,y); }
+  const cx=w/2, cy=h/2; let ba=0, bA=1e18, bb=null;
+  for(let deg=-15;deg<=15;deg+=0.5){ const t=-deg*Math.PI/180, cs=Math.cos(t), sn=Math.sin(t); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+    for(let i=0;i<edge.length;i+=2){ const dx=edge[i]-cx, dy=edge[i+1]-cy, u=dx*cs-dy*sn+cx, v=dx*sn+dy*cs+cy; if(u<x0)x0=u; if(u>x1)x1=u; if(v<y0)y0=v; if(v>y1)y1=v; }
+    const A=(x1-x0)*(y1-y0); if(A<bA-1e-6){ bA=A; ba=deg; bb={x0,y0,x1,y1}; } }
+  // ふちの床がわずかに残らないように、ほんの少し内側で切る
+  const ins=Math.max(bb.x1-bb.x0,bb.y1-bb.y0)*0.008;
+  return {x0:(bb.x0+ins)/k,y0:(bb.y0+ins)/k,x1:(bb.x1+1-ins)/k,y1:(bb.y1+1-ins)/k,ang:ba};
+}
 async function readCard(img,auto){
   const boxes=(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
   const tall=boxes.filter(isTall).length;
@@ -711,9 +765,10 @@ async function readCard(img,auto){
     if(r){ r.items.push(it); r.h=Math.max(r.h,it.sz); } else rows.push({m,h:it.sz,items:[it]}); }
   for(const r of rows){ r.items.sort((a,b)=>V?a.y0-b.y0:a.x0-b.x0); r.t=r.items.map(x=>x.t).join(" "); r.p=Math.min(...r.items.map(x=>x.p)); r.sz=Math.max(...r.items.map(x=>x.sz)); }
   rows.sort((a,b)=>V?b.m-a.m:a.m-b.m);
-  /* 控え画像：枠で撮った時は名刺そのものなので全体。写真から選んだ時は字のある所のまわりを切り出す */
-  let cut=null;
-  if(!img.framed && items.length){ let x0=1e9,y0=1e9,x1=0,y1=0; for(const b of items){ x0=Math.min(x0,b.x0); y0=Math.min(y0,b.y0); x1=Math.max(x1,b.x1); y1=Math.max(y1,b.y1); }
+  /* 控え画像：名刺（字のまわりの明るい紙）の形を見つけて切り出す。床や机は入れない。
+     見つからない時（黒い名刺など）は、字のある所のまわりを少し広げて切り出す */
+  let cut=findCard(best.canvas,items);
+  if(!cut && items.length){ let x0=1e9,y0=1e9,x1=0,y1=0; for(const b of items){ x0=Math.min(x0,b.x0); y0=Math.min(y0,b.y0); x1=Math.max(x1,b.x1); y1=Math.max(y1,b.y1); }
     const m=Math.max(x1-x0,y1-y0)*0.06; cut={x0:Math.max(0,x0-m),y0:Math.max(0,y0-m),x1:Math.min(best.canvas.width,x1+m),y1:Math.min(best.canvas.height,y1+m)}; }
   return {rows,canvas:best.canvas,rot:best.rot,crop:cut};
 }
@@ -759,6 +814,7 @@ function normLine(t){
     .replace(/([0-9])[ー一−‐―–—~〜](?=[0-9])/g,"$1-")      // 数字の間の長音・ダッシュはハイフン
     .replace(/([0-9])\s*[ー一−‐―–—]\s*(?=[0-9])/g,"$1-")
     .replace(/(^|[^\d.])(0\d{1,4})\s*[.・･·,]\s*(\d{1,4})\s*[.・･·,]\s*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.3：095.839.8002 のような点の区切り
+    .replace(/(^|[^\d])\(?(0\d{1,4})\s*\)?[\s\-]*\(\s*(\d{1,4})\s*\)[\s\-]*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.4：095(839)8002 のようなかっこの区切り
     .replace(/[（]/g,"(").replace(/[）]/g,")").replace(/\s+/g," ").trim();
 }
 function parseCard(rows){
@@ -859,6 +915,7 @@ function parseCard(rows){
 
 <script>
 /* 起動 */
+setTimeout(()=>{ const sp=$("splash"); sp.classList.add("off"); setTimeout(()=>sp.remove(),500); },1100);
 (async()=>{
   try{ await openDB(); await reload(); }catch(e){ $("list").innerHTML=`<div class="empty">保存の場所を開けませんでした。<br>${esc(e&&e.message||e)}</div>`; }
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
