@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>名刺</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#24425e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="名刺">
+<style>
+:root{--bg:#f3f4f2;--surface:#fff;--ink:#1d2329;--sub:#5e6770;--muted:#8b939a;--line:#dde1e3;--accent:#24425e;--accentInk:#fff;--tel:#1f7a4d;--telBg:#e3f3ea;--mail:#1f5fa8;--mailBg:#e4eef9;--warn:#8a5a00;--warnBg:#fff3d6;--warnLine:#e6b54a;--danger:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#15191d;--surface:#1f252b;--ink:#e9edf0;--sub:#a9b2ba;--muted:#7d868e;--line:#323a42;--accent:#8fb4d8;--accentInk:#10202e;--tel:#7fd3a6;--telBg:#1d3a2b;--mail:#8fbdf0;--mailBg:#1d2d44;--warn:#f1c76b;--warnBg:#3a2f15;--warnLine:#8a6a24;--danger:#ff8a80}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:12px 14px calc(110px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px;padding-top:calc(4px + env(safe-area-inset-top))}
+header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
+#count{color:var(--sub);font-size:.85rem}
+.sp{flex:1}
+.iconbtn{border:0;background:transparent;font-size:1.5rem;line-height:1;padding:6px 8px;border-radius:10px;cursor:pointer}
+.iconbtn:active{background:var(--line)}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:10px 0 8px}
+.search input{border:0;outline:0;background:transparent;flex:1;font-size:1rem;min-width:0}
+.search .x{border:0;background:transparent;color:var(--muted);font-size:1.1rem;padding:0 4px}
+.sorts{display:flex;gap:6px;margin-bottom:6px}
+.sorts button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 12px;font-size:.82rem;color:var(--sub)}
+.sorts button.on{background:var(--accent);border-color:var(--accent);color:var(--accentInk)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;gap:12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:last-child{border-bottom:0}
+.row:active{background:var(--bg)}
+.thumb{width:64px;height:38px;border-radius:4px;object-fit:cover;background:var(--line);flex:none;border:1px solid var(--line)}
+.row .nm{font-weight:700;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .co{color:var(--sub);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .tx{flex:1;min-width:0}
+.empty{text-align:center;color:var(--sub);padding:40px 16px}
+.empty b{display:block;color:var(--ink);font-size:1.1rem;margin-bottom:6px}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.big{border:0;border-radius:999px;padding:13px 22px;font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer}
+.big.pri{background:var(--accent);color:var(--accentInk);box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.big.sec{background:var(--surface);border:1px solid var(--line)}
+.view{display:none}.view.on{display:block}
+.back{border:0;background:transparent;color:var(--accent);font-size:1rem;padding:6px 0;display:flex;align-items:center;gap:4px;cursor:pointer}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.photo{width:100%;border-radius:8px;display:block;border:1px solid var(--line);background:var(--line)}
+.dco{color:var(--sub);font-size:.9rem;margin-top:10px}
+.dnm{font-size:1.55rem;font-weight:700;line-height:1.3}
+.dkn{color:var(--muted);font-size:.82rem}
+.dti{color:var(--sub);font-size:.92rem;margin-top:2px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 6px}
+.act{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;padding:13px 6px;font-weight:700;font-size:.98rem;text-decoration:none;border:0;cursor:pointer}
+.act.tel{background:var(--telBg);color:var(--tel)}
+.act.mail{background:var(--mailBg);color:var(--mail)}
+.act.off{opacity:.35;pointer-events:none}
+table.info{width:100%;border-collapse:collapse;font-size:.92rem;margin-top:8px}
+table.info td{padding:7px 0;border-top:1px solid var(--line);vertical-align:top;word-break:break-all}
+table.info td:first-child{color:var(--sub);width:72px;white-space:nowrap;word-break:normal}
+table.info a{color:var(--mail)}
+.two{display:flex;gap:8px;margin-top:12px}
+.two button{flex:1;border-radius:10px;padding:11px;font-weight:700;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.two .del{color:var(--danger);border-color:var(--danger)}
+.two .ok{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.note{color:var(--sub);font-size:.86rem;margin:4px 0 10px}
+.fgrid{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px 8px;align-items:center}
+.fgrid label{color:var(--sub);font-size:.86rem}
+.fgrid input,.fgrid textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);font-size:1rem;outline:0}
+.fgrid textarea{resize:vertical;min-height:2.6em}
+.fgrid input:focus,.fgrid textarea:focus{border-color:var(--accent)}
+.fgrid .warn{background:var(--warnBg);border-color:var(--warnLine)}
+.rawbox{margin-top:12px;font-size:.84rem;color:var(--sub)}
+.rawbox summary{cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:4px 8px;font-size:.85rem;cursor:pointer}
+.chips button.sel{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.assign{display:none;gap:6px;flex-wrap:wrap;margin-top:8px}
+.assign.on{display:flex}
+.assign button{border:1px solid var(--accent);color:var(--accent);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:.85rem}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#busy.on{display:flex}
+#busy .box{background:var(--surface);border-radius:16px;padding:22px 20px;max-width:320px;width:100%;text-align:center}
+.spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#busyMsg{font-weight:700}#busySub{color:var(--sub);font-size:.85rem;margin-top:6px}
+#menu{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:40;align-items:flex-end;justify-content:center}
+#menu.on{display:flex}
+#menu .sheet{background:var(--surface);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:10px 10px calc(16px + env(safe-area-inset-bottom))}
+#menu .sheet button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:14px 12px;font-size:1rem;border-radius:10px;cursor:pointer}
+#menu .sheet button:active{background:var(--bg)}
+#menu .sheet small{display:block;color:var(--sub);font-size:.8rem}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;white-space:nowrap}
+#toast.on{opacity:1}
+.ver{text-align:center;color:var(--muted);font-size:.75rem;margin-top:18px}
+.help p{margin:6px 0}
+.dup{background:var(--warnBg);border:1px solid var(--warnLine);color:var(--warn);border-radius:10px;padding:10px;font-size:.88rem;margin-bottom:10px}
+.dup button{margin-top:6px;margin-right:6px;border:1px solid var(--warnLine);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:.85rem;color:var(--ink)}
+/* ver.1.1：名刺を撮る画面（枠に合わせて撮る） */
+#cam{position:fixed;inset:0;background:#000;z-index:45;display:none;overflow:hidden;touch-action:none}
+#cam.on{display:block}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#camFrame{position:absolute;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 200vmax rgba(0,0,0,.55);pointer-events:none;transition:all .25s}
+#camHint{position:absolute;left:0;right:0;top:calc(14px + env(safe-area-inset-top));text-align:center;color:#fff;font-size:.95rem;line-height:1.5;padding:0 16px;text-shadow:0 1px 3px #000}
+#camHint small{display:block;font-size:.8rem;opacity:.85}
+#camBar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:14px 22px calc(18px + env(safe-area-inset-bottom))}
+#camBar button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;font-size:.85rem;padding:10px 14px;min-width:92px}
+#camShot{width:76px;height:76px;min-width:0!important;padding:0!important;border-radius:50%!important;background:#fff!important;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
+#camShot:active{transform:scale(.94)}
+#camFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .2s}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 一覧 -->
+<section id="vList" class="view on">
+  <header><h1>名刺</h1><span id="count"></span><span class="sp"></span><button class="iconbtn" id="menuBtn" aria-label="メニュー">⋯</button></header>
+  <div class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="社名・名前・よみ・電話で探す" autocomplete="off"><button class="x" id="qx" aria-label="消す" hidden>✕</button></div>
+  <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
+  <div id="list"></div>
+  <div class="ver" id="ver">ver.1.2（2026-12-05）</div>
+</section>
+
+<!-- 1枚の詳しい画面 -->
+<section id="vDetail" class="view">
+  <button class="back" data-back>‹ 一覧へ</button>
+  <div class="card">
+    <img id="dPhoto" class="photo" alt="名刺の控え画像">
+    <div class="dco" id="dCo"></div>
+    <div class="dnm" id="dNm"></div>
+    <div class="dkn" id="dKn"></div>
+    <div class="dti" id="dTi"></div>
+    <div class="acts">
+      <a class="act tel" id="aTel">📞 会社に電話</a>
+      <a class="act tel" id="aMob">📱 携帯に電話</a>
+      <a class="act mail" id="aMail">✉️ メール</a>
+      <a class="act mail" id="aMap" target="_blank" rel="noopener">📍 地図</a>
+    </div>
+    <table class="info" id="dInfo"></table>
+    <div class="two"><button id="dEdit">✏️ 直す</button><button class="del" id="dDel">🗑 消す</button></div>
+    <div class="two"><button id="dVcf">👤 スマホの連絡先に入れる</button></div>
+  </div>
+</section>
+
+<!-- 確認・直す画面 -->
+<section id="vEdit" class="view">
+  <button class="back" data-back>‹ やめる</button>
+  <div class="card">
+    <img id="ePhoto" class="photo" alt="名刺の控え画像">
+    <p class="note" id="eNote">読み取りました。違うところを直して保存してください。黄色は自信のない所です。</p>
+    <div id="eDup"></div>
+    <div class="fgrid" id="eForm"></div>
+    <details class="rawbox" id="rawBox"><summary>読み取った文字をすべて見る（押して項目に入れられます）</summary>
+      <div class="chips" id="rawChips"></div>
+      <div class="assign" id="assign"></div>
+    </details>
+    <div class="two"><button id="eRot">↻ 回して読み直す</button><button class="ok" id="eSave">保存</button></div>
+  </div>
+</section>
+
+<section id="vHelp" class="view">
+  <button class="back" data-back>‹ 一覧へ</button>
+  <div class="card help">
+    <p><b>名刺を入れる</b><br>下の「名刺を撮る」を押すと、名刺の形の白い枠が出ます。名刺を枠に合わせて、まっすぐ上から撮ってください。横書きの名刺は横に倒して縦長の枠に合わせると、大きく写ってよく読めます（向きは自動で直します）。枠は「横長の枠」に切り替えることもできます。スマホの中の写真から入れる時は「写真から」を押します。</p>
+    <p><b>保存されるもの</b><br>読み取った文字と、小さく縮めた控え画像（1枚 約15KB）だけです。撮った写真そのものは残りません。名刺の情報はこのスマホの中だけに保存され、どこにも送られません。</p>
+    <p><b>予備の保存（大切）</b><br>アプリを消したりスマホを替えたりすると、名刺も消えます。ときどき右上の「⋯」→「予備を保存する」で書き出して、Googleドライブなどに置いてください。新しいスマホでは「予備から戻す」で元に戻せます。</p>
+    <p><b>はじめて読み取る時</b><br>読み取りの部品（約25MB）を取り込むので、1分ほどかかります。2回目からは電波がなくても読めます。Wi-Fiのある所で最初の1枚を読むのがおすすめです。</p>
+  </div>
+</section>
+</div>
+
+<div class="bottom" id="bottom">
+  <button class="big pri" id="shotBtn">📷 名刺を撮る</button>
+  <button class="big sec" id="pickBtn">🖼 写真から</button>
+</div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fPick" accept="image/*" hidden>
+<input type="file" id="fImport" accept=".json,application/json" hidden>
+
+<div id="menu"><div class="sheet">
+  <button data-m="backup">💾 予備を保存する<small>すべての名刺を1つのファイルに書き出します（Googleドライブなどへ）</small></button>
+  <button data-m="restore">📂 予備から戻す<small>書き出したファイルを読み込みます（同じ名刺は重なりません）</small></button>
+  <button data-m="csv">📊 一覧表（Excel用）に書き出す<small>文字だけの表です。画像は入りません</small></button>
+  <button data-m="help">❔ 使い方</button>
+  <button data-m="close">閉じる</button>
+</div></div>
+<div id="cam"><video id="camV" playsinline muted autoplay></video><div id="camFrame"></div><div id="camHint"></div><div id="camFlash"></div>
+  <div id="camBar"><button id="camX">✕ やめる</button><button id="camShot" aria-label="撮る"></button><button id="camTurn"></button></div></div>
+<div id="busy"><div class="box"><div class="spin"></div><div id="busyMsg">読み取り中…</div><div id="busySub"></div></div></div>
+<div id="toast"></div>
+
+<script>
+/* ===== 名刺 ver.1.0 =====
+   ガリ勉（kokugo-app）のカメラ読み取り部品（PP-OCRv5 モバイル版）を流用。
+   読み取りも保存もスマホの中だけ。保存は IndexedDB（文字＋小さな控え画像）。写真そのものは残さない。 */
+const $=id=>document.getElementById(id);
+const toast=m=>{ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("on"),2200); };
+const busy=(on,msg,sub)=>{ $("busy").classList.toggle("on",!!on); if(msg) $("busyMsg").textContent=msg; $("busySub").textContent=sub||""; };
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+/* ---------- 保存（IndexedDB） ---------- */
+let DB=null;
+function openDB(){ return new Promise((res,rej)=>{ const r=indexedDB.open("meishi-db",1);
+  r.onupgradeneeded=()=>{ const d=r.result; if(!d.objectStoreNames.contains("cards")) d.createObjectStore("cards",{keyPath:"id"}); };
+  r.onsuccess=()=>{ DB=r.result; res(DB); }; r.onerror=()=>rej(r.error); }); }
+const tx=(mode)=>DB.transaction("cards",mode).objectStore("cards");
+const dbAll=()=>new Promise((res,rej)=>{ const r=tx("readonly").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error); });
+const dbPut=c=>new Promise((res,rej)=>{ const r=tx("readwrite").put(c); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
+const dbDel=id=>new Promise((res,rej)=>{ const r=tx("readwrite").delete(id); r.onsuccess=()=>res(); r.onerror=()=>rej(r.error); });
+let CARDS=[];
+async function reload(){ CARDS=await dbAll(); renderList(); }
+try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}   // スマホが勝手に消さないように頼んでおく
+
+/* 控え画像は ArrayBuffer で持つ（iPhone でも確実に保存できる形）。表示する時だけ URL にする */
+const urlCache=new Map();
+function thumbURL(c){ if(!c.img) return ""; if(urlCache.has(c.id)) return urlCache.get(c.id);
+  const u=URL.createObjectURL(new Blob([c.img],{type:c.imgType||"image/jpeg"})); urlCache.set(c.id,u); return u; }
+function dropURL(id){ const u=urlCache.get(id); if(u){ URL.revokeObjectURL(u); urlCache.delete(id); } }
+
+/* ---------- 検索用に文字をそろえる（全角半角・カタカナひらがな・空白） ---------- */
+const kata2hira=s=>s.replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+const fold=s=>kata2hira(String(s||"").normalize("NFKC").toLowerCase()).replace(/[\s\-‐ー−()（）・.,、。]/g,"");
+const hay=c=>fold([c.company,c.name,c.kana,c.title,c.addr,c.tel,c.mobile,c.fax,c.email,c.url,c.memo,c.raw].join(" "));
+
+/* ---------- 一覧 ---------- */
+let sortBy="new";
+function renderList(){
+  const q=fold($("q").value), L=$("list");
+  $("qx").hidden=!$("q").value;
+  $("count").textContent=CARDS.length?CARDS.length+"枚":"";
+  let a=CARDS.slice();
+  if(q) a=a.filter(c=>hay(c).includes(q));
+  const ja=new Intl.Collator("ja");
+  if(sortBy==="new") a.sort((x,y)=>(y.created||0)-(x.created||0));
+  else if(sortBy==="name") a.sort((x,y)=>ja.compare(x.kana||x.name||"",y.kana||y.name||""));
+  else a.sort((x,y)=>ja.compare(x.company||"",y.company||"")||ja.compare(x.kana||x.name||"",y.kana||y.name||""));
+  if(!CARDS.length){ L.innerHTML=`<div class="empty"><b>最初の名刺を入れましょう</b>下の「名刺を撮る」で名刺を写すと、社名・名前・電話などを読み取って保存します。</div>`; return; }
+  if(!a.length){ L.innerHTML=`<div class="empty">「${esc($("q").value)}」は見つかりませんでした。</div>`; return; }
+  L.innerHTML=`<div class="list">`+a.map(c=>`<div class="row" data-id="${esc(c.id)}"><img class="thumb" src="${thumbURL(c)}" alt=""><div class="tx"><div class="nm">${esc(c.name||"（名前なし）")}</div><div class="co">${esc([c.company,c.title].filter(Boolean).join("・"))}</div></div></div>`).join("")+`</div>`;
+}
+$("list").addEventListener("click",e=>{ const r=e.target.closest(".row"); if(r) openDetail(r.dataset.id); });
+$("q").addEventListener("input",renderList);
+$("qx").onclick=()=>{ $("q").value=""; renderList(); $("q").focus(); };
+document.querySelectorAll(".sorts button").forEach(b=>b.onclick=()=>{ sortBy=b.dataset.s; document.querySelectorAll(".sorts button").forEach(x=>x.classList.toggle("on",x===b)); try{ localStorage.setItem("meishi-sort",sortBy); }catch(e){} renderList(); });
+try{ const s=localStorage.getItem("meishi-sort"); if(s){ const b=document.querySelector(`.sorts button[data-s="${s}"]`); if(b){ sortBy=s; document.querySelectorAll(".sorts button").forEach(x=>x.classList.toggle("on",x===b)); } } }catch(e){}
+
+/* ---------- 画面の切り替え（スマホの「戻る」で一覧へ戻る） ---------- */
+function show(v,push){
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id===v));
+  $("bottom").style.display=v==="vList"?"":"none";
+  if(push) history.pushState({v},"");
+  window.scrollTo(0,0);
+}
+history.replaceState({v:"vList"},"");
+window.addEventListener("popstate",e=>{ const v=(e.state&&e.state.v)||"vList"; if(v==="vEdit"&&!EDIT){ show("vList"); return; } show(v); if(v==="vList") renderList(); });
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>history.back());
+
+/* ---------- 1枚の詳しい画面 ---------- */
+const digits=s=>String(s||"").normalize("NFKC").replace(/[^\d+]/g,"");
+let CUR=null;
+function setAct(el,href,on){ el.classList.toggle("off",!on); if(on) el.setAttribute("href",href); else el.removeAttribute("href"); }
+function openDetail(id,replace){
+  const c=CARDS.find(x=>x.id===id); if(!c) return; CUR=c;
+  $("dPhoto").src=thumbURL(c); $("dPhoto").style.display=c.img?"":"none";
+  $("dCo").textContent=c.company||""; $("dNm").textContent=c.name||"（名前なし）"; $("dKn").textContent=c.kana||""; $("dTi").textContent=c.title||"";
+  setAct($("aTel"),"tel:"+digits(c.tel),!!digits(c.tel));
+  setAct($("aMob"),"tel:"+digits(c.mobile),!!digits(c.mobile));
+  setAct($("aMail"),"mailto:"+encodeURIComponent((c.email||"").trim()).replace(/%40/g,"@"),!!(c.email||"").includes("@"));
+  setAct($("aMap"),"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent((c.addr||"").replace(/^〒?\s*\d{3}-?\d{4}\s*/,"")),!!(c.addr||"").trim());
+  const rows=[["住所",c.addr],["電話",c.tel,"tel:"+digits(c.tel)],["携帯",c.mobile,"tel:"+digits(c.mobile)],["FAX",c.fax],["メール",c.email,"mailto:"+(c.email||"").trim()],["ホームページ",c.url,/^https?:/i.test(c.url||"")?c.url:"https://"+(c.url||"")],["メモ",c.memo]];
+  $("dInfo").innerHTML=rows.filter(r=>(r[1]||"").trim()).map(r=>`<tr><td>${r[0]}</td><td>${r[2]?`<a href="${esc(r[2])}"${r[0]==="ホームページ"?' target="_blank" rel="noopener"':""}>${esc(r[1])}</a>`:esc(r[1]).replace(/\n/g,"<br>")}</td></tr>`).join("")
+    +`<tr><td>入れた日</td><td>${new Date(c.created||Date.now()).toLocaleDateString("ja-JP")}</td></tr>`;
+  if(replace) { history.replaceState({v:"vDetail"},""); show("vDetail"); } else show("vDetail",true);
+}
+$("dEdit").onclick=()=>{ if(CUR) openEdit(Object.assign({},CUR),{edit:true}); };
+$("dDel").onclick=async()=>{ if(!CUR) return; if(!confirm(`「${CUR.name||"この名刺"}」を消しますか？\n（元には戻せません）`)) return;
+  await dbDel(CUR.id); dropURL(CUR.id); CUR=null; await reload(); history.back(); toast("消しました"); };
+
+/* スマホの連絡先に入れる（vCard） */
+$("dVcf").onclick=async()=>{ const c=CUR; if(!c) return;
+  const e=s=>String(s||"").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/([,;])/g,"\\$1");
+  const nm=(c.name||"").trim().split(/\s+/), kn=(c.kana||"").trim().split(/\s+/);
+  const v=["BEGIN:VCARD","VERSION:3.0",`FN:${e(c.name)}`,`N:${e(nm[0])};${e(nm.slice(1).join(" "))};;;`];
+  if(c.kana){ v.push(`X-PHONETIC-LAST-NAME:${e(kn[0])}`); if(kn[1]) v.push(`X-PHONETIC-FIRST-NAME:${e(kn.slice(1).join(" "))}`); }
+  if(c.company) v.push(`ORG:${e(c.company)}`); if(c.title) v.push(`TITLE:${e(c.title)}`);
+  if(c.tel) v.push(`TEL;TYPE=WORK,VOICE:${digits(c.tel)}`); if(c.mobile) v.push(`TEL;TYPE=CELL:${digits(c.mobile)}`); if(c.fax) v.push(`TEL;TYPE=WORK,FAX:${digits(c.fax)}`);
+  if(c.email) v.push(`EMAIL;TYPE=WORK:${c.email.trim()}`); if(c.addr) v.push(`ADR;TYPE=WORK:;;${e(c.addr)};;;;`); if(c.url) v.push(`URL:${c.url}`);
+  v.push("END:VCARD");
+  await giveFile(new Blob([v.join("\r\n")],{type:"text/vcard"}),(c.name||"meishi").replace(/[\\/:*?"<>|\s]/g,"")+".vcf","連絡先");
+};
+
+/* ファイルを渡す（スマホでは「共有」から Googleドライブ・連絡先などへ。だめならダウンロード） */
+async function giveFile(blob,name,title){
+  const f=new File([blob],name,{type:blob.type});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },3000);
+}
+
+/* ---------- 確認・直す画面 ---------- */
+const FIELDS=[["company","社名"],["name","名前"],["kana","よみ"],["title","役職"],["addr","住所",1],["tel","電話"],["mobile","携帯"],["fax","FAX"],["email","メール"],["url","ホームページ"],["memo","メモ",1]];
+let EDIT=null, EDITOPT=null, PHOTO=null, ROT=0;
+function openEdit(c,opt,replace){
+  EDIT=c; EDITOPT=opt||{};
+  const f=$("eForm"); f.innerHTML="";
+  for(const [k,lab,multi] of FIELDS){
+    const l=document.createElement("label"); l.textContent=lab; l.htmlFor="f_"+k;
+    const i=document.createElement(multi?"textarea":"input"); i.id="f_"+k; i.value=c[k]||""; if(multi) i.rows=k==="addr"?2:2;
+    if(k==="tel"||k==="mobile"||k==="fax") i.inputMode="tel"; if(k==="email"){ i.inputMode="email"; i.autocapitalize="off"; } if(k==="url") i.autocapitalize="off";
+    if(k==="kana") i.placeholder="やまだ たろう";
+    if((EDITOPT.warn||[]).includes(k)) i.classList.add("warn");
+    i.addEventListener("input",()=>{ i.classList.remove("warn"); if(k==="name"||k==="email") checkDup(); });
+    f.append(l,i);
+  }
+  $("ePhoto").src=EDITOPT.photoURL||thumbURL(c)||""; $("ePhoto").style.display=($("ePhoto").src&&$("ePhoto").getAttribute("src"))?"":"none";
+  $("eNote").style.display=EDITOPT.edit?"none":"";
+  $("eRot").style.display=EDITOPT.edit?"none":"";
+  $("rawBox").style.display=(c.raw||"").trim()?"":"none"; $("rawBox").open=false; renderChips();
+  checkDup();
+  if(replace){ history.replaceState({v:"vEdit"},""); show("vEdit"); } else show("vEdit",true);
+}
+/* 読み取った文字を押して、好きな項目に入れる（振り分けを間違えた時のため） */
+let chipSel=null;
+function renderChips(){
+  const lines=String(EDIT.raw||"").split("\n").map(s=>s.trim()).filter(Boolean);
+  $("rawChips").innerHTML=lines.map((s,i)=>`<button data-i="${i}">${esc(s)}</button>`).join("");
+  $("assign").classList.remove("on"); chipSel=null;
+  $("rawChips").onclick=e=>{ const b=e.target.closest("button"); if(!b) return;
+    $("rawChips").querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b)); chipSel=b.textContent;
+    $("assign").innerHTML="入れる所："+FIELDS.filter(f=>f[0]!=="kana").map(f=>`<button data-k="${f[0]}">${f[1]}</button>`).join(""); $("assign").classList.add("on"); };
+  $("assign").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b||chipSel==null) return; const k=b.dataset.k, el=$("f_"+k);
+    let v=chipSel; if(k==="tel"||k==="mobile"||k==="fax"){ const m=v.normalize("NFKC").match(PHONE_RE); if(m) v=fmtPhone(m[0]); }
+    if(k==="email"){ const m=findEmail(v); if(m) v=m; }
+    el.value=(k==="addr"||k==="memo")&&el.value.trim()?el.value.trim()+(k==="addr"?" ":"\n")+v:v; el.classList.remove("warn");
+    if(k==="name") fillKana(true);
+    toast(`${b.textContent}に入れました`); };
+}
+function formVals(){ const o={}; for(const [k] of FIELDS) o[k]=$("f_"+k).value.trim(); return o; }
+function checkDup(){
+  const box=$("eDup"); box.innerHTML="";
+  const v=formVals(), nm=fold(v.name), em=(v.email||"").toLowerCase();
+  if(!nm&&!em) return;
+  const d=CARDS.find(c=>c.id!==EDIT.id && ((em&&(c.email||"").toLowerCase()===em) || (nm&&fold(c.name)===nm)));
+  if(!d){ EDITOPT.replaceId=null; return; }
+  box.innerHTML=`<div class="dup">同じ人の名刺がすでにあります：<b>${esc(d.name)}</b>（${esc(d.company||"会社名なし")}・${esc(d.title||"役職なし")}）<br>
+    <button id="dupRep">古いほうと入れ替える</button><button id="dupNew">別の名刺として残す</button></div>`;
+  EDITOPT.replaceId=EDITOPT.replaceChoice===false?null:d.id;
+  const mark=()=>{ $("dupRep").style.fontWeight=EDITOPT.replaceId?"700":"400"; $("dupNew").style.fontWeight=EDITOPT.replaceId?"400":"700"; };
+  $("dupRep").onclick=()=>{ EDITOPT.replaceChoice=true; EDITOPT.replaceId=d.id; mark(); };
+  $("dupNew").onclick=()=>{ EDITOPT.replaceChoice=false; EDITOPT.replaceId=null; mark(); };
+  mark();
+}
+$("eSave").onclick=async()=>{
+  const v=formVals();
+  if(!Object.values(v).some(Boolean)){ toast("何も入っていません"); return; }
+  const now=Date.now(), c=Object.assign({},EDIT,v,{updated:now});
+  if(!c.id) c.id="c"+now.toString(36)+Math.random().toString(36).slice(2,7);
+  if(!c.created) c.created=now;
+  if(EDITOPT.replaceId){ const old=CARDS.find(x=>x.id===EDITOPT.replaceId); if(old){ c.created=now; if(!c.memo&&old.memo) c.memo=old.memo; await dbDel(old.id); dropURL(old.id); } }
+  await dbPut(c); dropURL(c.id); await reload();
+  EDIT=null; toast("保存しました");
+  openDetail(c.id,true);
+};
+
+/* ---------- 名刺を撮る・選ぶ ---------- */
+/* ver.1.1：名刺を撮る画面。名刺の形の枠を出し、そこに合わせて撮る。
+   枠は縦長がふつう：縦書きの名刺はそのまま、横書きの名刺は横に倒して合わせると、画面いっぱいに大きく写り よく読める。
+   撮ったら枠の中だけを切り出して読む（向きは自動で直す） */
+let camStream=null, camTall=true;
+try{ camTall=localStorage.getItem("meishi-frame")!=="wide"; }catch(e){}
+function layoutFrame(){
+  const W=innerWidth, H=innerHeight, top=90, bot=140, aw=W*0.88, ah=(H-top-bot)*0.96, r=camTall?91/55:55/91;   // 名刺は 91mm×55mm
+  let w=aw, h=w*r; if(h>ah){ h=ah; w=h/r; }
+  const f=$("camFrame"); Object.assign(f.style,{width:w+"px",height:h+"px",left:(W-w)/2+"px",top:(top+(H-top-bot-h)/2)+"px"});
+  $("camHint").innerHTML=camTall?"名刺を白い枠に合わせて、まっすぐ上から撮ってください<small>横書きの名刺は、横に倒して合わせると大きく写ってよく読めます</small>":"名刺を白い枠に合わせて、まっすぐ上から撮ってください";
+  $("camTurn").textContent=camTall?"▭ 横長の枠":"▯ 縦長の枠";
+}
+async function openCam(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ $("fCam").value=""; $("fCam").click(); return; }
+  $("cam").classList.add("on"); layoutFrame(); history.pushState({v:"cam"},"");
+  try{
+    camStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:3840},height:{ideal:2160}}});
+    const v=$("camV"); v.srcObject=camStream; await v.play().catch(()=>{});
+  }catch(e){
+    closeCam(true);
+    alert("カメラを使えませんでした。\nカメラの使用を「許可」にしてから、もう一度お試しください。\n\nこのあとスマホのカメラが開くので、そちらで撮ることもできます。");
+    $("fCam").value=""; $("fCam").click();
+  }
+}
+function closeCam(fromCode){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; } $("camV").srcObject=null; $("cam").classList.remove("on"); if(!fromCode&&history.state&&history.state.v==="cam") history.back(); }
+$("shotBtn").onclick=openCam;
+$("camX").onclick=()=>closeCam();
+$("camTurn").onclick=()=>{ camTall=!camTall; try{ localStorage.setItem("meishi-frame",camTall?"tall":"wide"); }catch(e){} layoutFrame(); };
+addEventListener("resize",()=>{ if($("cam").classList.contains("on")) layoutFrame(); });
+addEventListener("popstate",e=>{ if($("cam").classList.contains("on")&&!(e.state&&e.state.v==="cam")) closeCam(true); });
+$("camShot").onclick=async()=>{
+  const v=$("camV"), vw=v.videoWidth, vh=v.videoHeight; if(!vw||!vh){ toast("カメラの準備中です"); return; }
+  // 画面の枠の場所を、カメラの絵の場所に直す（画面いっぱいに切り取って映しているので、その分を戻す）
+  const R=v.getBoundingClientRect(), F=$("camFrame").getBoundingClientRect(), k=Math.max(R.width/vw,R.height/vh), ox=(R.width-vw*k)/2, oy=(R.height-vh*k)/2;
+  const m=0.04*Math.max(F.width,F.height);   // 枠より少しだけ広く（名刺の端が切れないように）
+  let sx=(F.left-m-R.left-ox)/k, sy=(F.top-m-R.top-oy)/k, sw=(F.width+2*m)/k, sh=(F.height+2*m)/k;
+  sx=Math.max(0,sx); sy=Math.max(0,sy); sw=Math.min(vw-sx,sw); sh=Math.min(vh-sy,sh);
+  const q=Math.min(1,2400/Math.max(sw,sh)), c=document.createElement("canvas"); c.width=Math.round(sw*q); c.height=Math.round(sh*q);
+  c.getContext("2d").drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height); c.framed=true;
+  $("camFlash").style.opacity=1; setTimeout(()=>$("camFlash").style.opacity=0,120);
+  closeCam();
+  PHOTO=c; ROT=0;
+  try{ await readPhoto(); }catch(e){ console.error(e); busy(false); alert("読み取れませんでした。\n"+(e&&e.message||e)+"\n\n電波のある所で、もう一度お試しください。"); }
+};
+$("pickBtn").onclick=()=>{ $("fPick").value=""; $("fPick").click(); };
+$("fCam").onchange=$("fPick").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); };
+async function loadImage(file){
+  const u=URL.createObjectURL(file);
+  try{ const im=new Image(); im.decoding="async"; im.src=u; await im.decode(); return im; } finally{ setTimeout(()=>URL.revokeObjectURL(u),1000); }
+}
+/* 読み取りに使う大きさ（長い辺 1800px）に縮めた絵を作る。写真そのものは保存しない */
+function toCanvas(src,maxSide,rot){
+  const k=Math.min(1,maxSide/Math.max(src.width,src.height)), w=Math.round(src.width*k), h=Math.round(src.height*k);
+  const c=document.createElement("canvas"); const r=((rot||0)%360+360)%360;
+  c.width=r%180?h:w; c.height=r%180?w:h; const g=c.getContext("2d");
+  g.translate(c.width/2,c.height/2); g.rotate(r*Math.PI/180); g.drawImage(src,-w/2,-h/2,w,h); return c;
+}
+async function readFile(file){
+  busy(true,"写真を開いています…");
+  try{ const im=await loadImage(file); PHOTO=toCanvas(im,2400,0); ROT=0; await readPhoto(); }
+  catch(e){ console.error(e); busy(false); alert("読み取れませんでした。\n"+(e&&e.message||e)+"\n\n電波のある所で、もう一度お試しください。"); }
+}
+$("eRot").onclick=async()=>{ if(!PHOTO) return; ROT=(ROT+90)%360; try{ await readPhoto(true); }catch(e){ busy(false); alert("読み取れませんでした。"); } };
+async function readPhoto(manualRot){
+  const first=!v5Sess||!v5Det;
+  busy(true,"読み取り中…",first?"はじめての時は読み取りの部品（約25MB）を取り込むので、1分ほどかかります":"");
+  await loadV5Det();
+  busy(true,"読み取り中…","");
+  const src=ROT?toCanvas(PHOTO,2400,ROT):PHOTO; src.framed=PHOTO.framed;
+  const r=await readCard(src,!manualRot);
+  if(r.rot) ROT=(ROT+r.rot)%360;
+  const parsed=parseCard(r.rows);
+  const thumb=await makeThumb(r.canvas,r.crop);
+  busy(false);
+  const c=Object.assign({},parsed.card,{raw:r.rows.map(x=>x.t).join("\n"),img:thumb.buf,imgType:"image/jpeg"});
+  openEdit(c,{warn:parsed.warn,photoURL:URL.createObjectURL(new Blob([thumb.buf],{type:"image/jpeg"}))},!!manualRot);
+  fillKana(false);
+}
+/* 控え画像：字のある所（＝名刺）を切り出して、長い辺 480px・画質60% の JPEG に（約15KB） */
+async function makeThumb(cv,crop){
+  let {x0,y0,x1,y1}=crop||{x0:0,y0:0,x1:cv.width,y1:cv.height};
+  const w=x1-x0,h=y1-y0,k=Math.min(1,480/Math.max(w,h));
+  const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(cv,x0,y0,w,h,0,0,c.width,c.height);
+  let q=0.6, b=await new Promise(r=>c.toBlob(r,"image/jpeg",q));
+  while(b&&b.size>24000&&q>0.35){ q-=0.1; b=await new Promise(r=>c.toBlob(r,"image/jpeg",q)); }
+  return {buf:await b.arrayBuffer()};
+}
+
+/* ---------- よみがな（kuromoji。ガリ勉と同じ部品。裏方で動かす） ---------- */
+let kuroW=null, kuroP=null, kuroSeq=0; const kuroCB=new Map();
+const KURO_SRC=`let tk=null;
+const paths=["https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/","https://unpkg.com/kuromoji@0.1.2/dict/"];
+function build(i){ kuromoji.builder({dicPath:paths[i]}).build((e,t)=>{ if(e){ if(i+1<paths.length) build(i+1); else postMessage({type:"err",msg:String(e)}); return; } tk=t; postMessage({type:"ready"}); }); }
+try{ importScripts("https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"); build(0); }
+catch(e){ try{ importScripts("https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js"); build(1); }catch(e2){ postMessage({type:"err",msg:String(e2)}); } }
+onmessage=ev=>{ const d=ev.data; let out=[]; try{ out=tk.tokenize(d.text).map(x=>({s:x.surface_form,r:x.reading,p:x.pos_detail_1,q:x.pos_detail_3,t:x.word_type})); }catch(e){} postMessage({type:"res",id:d.id,out}); };`;
+function kuro(){ if(!kuroP) kuroP=new Promise((res,rej)=>{ try{ kuroW=new Worker(URL.createObjectURL(new Blob([KURO_SRC],{type:"text/javascript"})));
+  kuroW.onmessage=e=>{ const d=e.data; if(d.type==="ready") res(); else if(d.type==="err"){ kuroP=null; rej(new Error(d.msg)); } else if(d.type==="res"){ const f=kuroCB.get(d.id); kuroCB.delete(d.id); f&&f(d.out); } }; }catch(e){ kuroP=null; rej(e); } });
+  return kuroP; }
+const tokenize=async text=>{ await kuro(); return new Promise(r=>{ const id=++kuroSeq; kuroCB.set(id,r); kuroW.postMessage({id,text}); }); };
+/* 名前に空白がない時（山田太郎）、姓と名の境目が分かれば「山田 太郎」にする */
+async function splitName(s){
+  s=String(s||"").trim(); if(!s||/\s/.test(s)||!/^[\u3400-\u9fff々ヶ\u3040-\u30ff]{3,8}$/.test(s)) return s;
+  try{ const t=await tokenize(s); const i=t.findIndex(x=>x.q==="名"); if(i>0&&t.slice(0,i).every(x=>x.q==="姓"||x.p==="人名")) return t.slice(0,i).map(x=>x.s).join("")+" "+t.slice(i).map(x=>x.s).join(""); }catch(e){}
+  return s;
+}
+async function yomiOf(s){
+  const parts=String(s||"").trim().split(/\s+/).filter(Boolean); const out=[];
+  for(const p of parts){ if(!/[\u3400-\u9fff\u30a0-\u30ff]/.test(p)){ out.push(/^[\u3040-\u309f]+$/.test(p)?p:""); continue; }
+    const t=await tokenize(p); if(!t.length||t.some(x=>!x.r||x.r==="*")) { out.push(""); continue; } out.push(kata2hira(t.map(x=>x.r).join(""))); }
+  return out.every(Boolean)?out.join(" "):"";
+}
+async function fillKana(force){
+  const el=$("f_kana"), nm=$("f_name"); if(!el||!nm) return;
+  if(!force && el.value.trim()) return;
+  try{ const before=nm.value, sp=await splitName(before); if(nm.value===before&&sp!==before) nm.value=sp;
+    const y=await yomiOf(nm.value); if($("f_kana")===el && (force||!el.value.trim()) && y){ el.value=y; el.classList.add("warn"); } }catch(e){}
+}
+
+/* ---------- 予備の保存・戻す・一覧表 ---------- */
+const b64=buf=>{ const u=new Uint8Array(buf); let s=""; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
+const unb64=s=>{ const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u.buffer; };
+const today=()=>{ const d=new Date(); return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0"); };
+async function doBackup(){
+  if(!CARDS.length){ toast("まだ名刺がありません"); return; }
+  const data={app:"meishi",ver:1,saved:new Date().toISOString(),cards:CARDS.map(c=>Object.assign({},c,{img:c.img?b64(c.img):""}))};
+  await giveFile(new Blob([JSON.stringify(data)],{type:"application/json"}),`名刺の予備_${today()}.json`,"名刺の予備");
+  try{ localStorage.setItem("meishi-backup",String(Date.now())); }catch(e){}
+}
+async function doRestore(file){
+  try{ const d=JSON.parse(await file.text()); if(!d||!Array.isArray(d.cards)) throw new Error("名刺の予備のファイルではありません");
+    let add=0, same=0;
+    for(const c of d.cards){ if(!c||!c.id) continue; const have=CARDS.find(x=>x.id===c.id); if(have&&(have.updated||0)>=(c.updated||0)){ same++; continue; }
+      const n=Object.assign({},c,{img:c.img?unb64(c.img):null}); await dbPut(n); dropURL(n.id); add++; }
+    await reload(); alert(`${add}枚を戻しました。`+(same?`（すでにある ${same}枚はそのまま）`:""));
+  }catch(e){ alert("読み込めませんでした。\n"+(e&&e.message||e)); }
+}
+async function doCSV(){
+  if(!CARDS.length){ toast("まだ名刺がありません"); return; }
+  const cols=FIELDS.map(f=>f[0]), q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
+  const lines=[FIELDS.map(f=>q(f[1])).concat(q("入れた日")).join(",")].concat(CARDS.map(c=>cols.map(k=>q(c[k])).concat(q(new Date(c.created||0).toLocaleDateString("ja-JP"))).join(",")));
+  await giveFile(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}),`名刺一覧_${today()}.csv`,"名刺一覧");
+}
+$("menuBtn").onclick=()=>$("menu").classList.add("on");
+$("menu").onclick=e=>{ const b=e.target.closest("button[data-m]"); if(e.target===$("menu")||b) $("menu").classList.remove("on"); if(!b) return;
+  const m=b.dataset.m; if(m==="backup") doBackup(); else if(m==="restore"){ $("fImport").value=""; $("fImport").click(); } else if(m==="csv") doCSV(); else if(m==="help") show("vHelp",true); };
+$("fImport").onchange=e=>{ const f=e.target.files&&e.target.files[0]; if(f) doRestore(f); };
+</script>
+
+<script>
+/* ===== 読み取りエンジン（ガリ勉 ver.1.80・1.85 から流用：PP-OCRv5 モバイル版） ===== */
+async function getData(name){ const r=await fetch(name); if(!r.ok) throw new Error("データを読み込めません："+name); return new Uint8Array(await r.arrayBuffer()); }
+let ortLoading=null;
+function loadOrt(){
+  if(window.ort) return Promise.resolve();
+  if(!ortLoading) ortLoading=new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"; sc.onload=()=>{ ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/"; ort.env.wasm.numThreads=1; res(); }; sc.onerror=()=>{ ortLoading=null; rej(new Error("読み取りエンジンを読み込めません")); }; document.head.appendChild(sc); });
+  return ortLoading;
+}
+const V5_URL="https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_rec_onnx/resolve/main/inference.onnx";
+const V5_DET_URL="https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/main/inference.onnx";
+let v5Sess=null, v5Dict=null, v5P=null, v5Det=null, v5DetP=null;
+/* 中国の簡体字 → 日本の字（ガリ勉 ver.1.84 の表） */
+const V5_SJ=(()=>{ const a=[..."亏虧亿億门門义義卫衛飞飛习習马馬乡郷专専艺芸厅庁历歴车車贝貝冈岡见見长長币幣仅僅仑侖仓倉风風乌烏凤鳳为為忆憶计計订訂户戸认認讥譏队隊办辦邓鄧劝勧书書击撃节節术術厉厲龙竜灭滅轧軋东東卢盧业業帅帥归帰电電叽嘰叹嘆们們仪儀丛叢尔爾乐楽处処鸟鳥务務饥飢冯馮闪閃兰蘭汇匯头頭汉漢讨討让譲训訓议議讯訊记記辽遼边辺发発对対纠糾丝糸动動执執扩拡扫掃场場扬揚亚亜权権过過协協压圧厌厭页頁夺奪夹夾轨軌尧尭迈邁毕畢贞貞师師尘塵团団吕呂吗嗎屿嶼岁歳岂豈则則刚剛丢丟乔喬伟偉传伝优優伤傷伦倫华華伪偽杀殺爷爺伞傘创創杂雑负負妆粧庆慶齐斉产産闭閉问問闯闖汤湯兴興讲講讳諱军軍讶訝许許讹訛论論讼訟农農讽諷设設访訪诀訣寻尋导導孙孫阵陣阶階妇婦妈媽戏戯观観欢歓买買红紅驮馱纤繊驯馴约約级級纪紀驰馳纫紉玛瑪进進远遠违違韧韌抚撫坛壇抠摳扰擾贡貢坝壩抡掄抢搶坟墳护護块塊报報拟擬芜蕪苇葦苍蒼严厳劳労苏蘇杨楊丽麗还還歼殲连連轩軒卤滷坚堅时時县県旷曠围囲邮郵员員呐吶呛嗆呜嗚别別岖嶇岗崗帐帳财財针針钉釘秃禿皂皁彻徹邻隣肠腸龟亀狈狽删刪岛島饭飯饮飲冻凍亩畝库庫疗療应応这這庐廬闰閏间間闷悶兑兌灿燦沥瀝沦淪沧滄怀懐忧憂穷窮证証评評补補识識诈詐诉訴诊診词詞译訳层層迟遅张張际際陆陸陈陳坠墜劲勁鸡鶏纬緯驱駆纯純纱紗纲綱纳納驳駁纵縦纷紛纸紙纹紋纺紡驴驢纽紐环環责責现現规規拢攏拣揀顶頂拥擁势勢拦攔拧擰拨撥择択枪槍枫楓丧喪枣棗卖売矾礬矿礦码碼厕厠奋奮态態垄壟轰轟顷頃转転斩斬轮輪软軟齿歯虏虜肾腎贤賢畅暢咙嚨鸣鳴罗羅帜幟凯凱败敗账賬贩販贬貶购購贮貯图図钓釣秆稈侥僥侦偵侣侶侧側侨僑货貨质質觅覓贪貪贫貧肿腫胀脹肮骯胁脅鱼魚狞獰备備饰飾饱飽饲飼变変庞龐庙廟疟瘧剂剤废廃净浄闸閘闹鬧郑鄭单単泞濘泼溌泽沢宠寵审審实実试試诗詩诚誠衬襯视視话話诞誕诡詭询詢该該详詳肃粛录録屉屜陕陝驾駕艰艱线線练練组組绅紳细細驶駛织織驹駒终終驻駐绊絆驼駝绍紹绎繹经経贯貫贰弐项項挠撓赵趙挡擋垫墊挣掙挤擠挥揮荆荊带帯茧繭荡蕩荤葷荧熒荫蔭药薬标標栈桟栋棟栅柵栏欄柠檸树樹砖磚砚硯牵牽鸥鴎轴軸轻軽鸦鴉战戦临臨览覧竖豎尝嘗哑唖显顕贵貴虾蝦蚁蟻蚂螞虽雖骂罵勋勲哗譁哟喲罚罰贱賤贴貼贻貽钙鈣钝鈍钞鈔钟鍾钢鋼钠鈉钥鑰钦欽钧鈞钩鉤钮鈕选選俩倆贷貸顺順俭倹须須剑剣胧朧胜勝狮獅狰猙狱獄贸貿饵餌饶饒蚀蝕饺餃饼餅峦巒奖奨疮瘡疯瘋亲親闺閨闻聞闽閩阀閥阁閣类類兹茲总総炼煉烁爍烂爛洁潔浇澆浊濁测測浏瀏济済浑渾浓濃恼悩举挙觉覚宫宮宪憲诫誡诬誣语語袄襖误誤诱誘诲誨说説诵誦垦墾费費逊遜陨隕险険娇嬌贺賀垒塁绑綁绒絨结結绕繞骄驕绘絵给給绚絢骆駱络絡绝絶绞絞骇駭统統艳豔顽頑盏盞捞撈载載赶趕盐鹽损損捡撿换換挚摯热熱捣搗壶壺聂聶莲蓮获獲恶悪莹瑩莺鶯桥橋桦樺桩樁样様贾賈砾礫础礎顾顧轿轎较較顿頓毙斃虑慮监監紧緊晓暁鸭鴨晕暈鸯鴦唤喚罢罷圆円贼賊贿賄赂賂赃贓钱銭钳鉗钻鑽钾鉀铁鉄铃鈴铅鉛牺犠敌敵积積债債倾傾赁賃舰艦舱艙耸聳爱愛颁頒颂頌脏髒脐臍脑脳脓膿鸵鴕鸳鴛皱皺饿餓馁餒桨槳浆漿斋斎资資竞競阅閲烦煩烧焼烛燭递逓涝澇涡渦涣渙涤滌润潤涧澗涨漲烫燙涩渋悯憫宽寛宾賓窍竅请請诸諸诺諾读読诽誹课課谁誰调調谅諒谆諄谈談谊誼恳懇剧劇难難预預绢絹绣繍验験继継骏駿琐瑣掷擲掺摻职職萝蘿萤蛍营営萧蕭萨薩检検酝醞厢廂硕碩聋聾袭襲辅輔辆輌颅顱睁睜悬懸跃躍啰囉啸嘯崭嶄逻邏婴嬰铛鐺铝鋁铜銅铭銘铲鏟银銀矫矯秽穢笼籠偿償衔銜盘盤鸽鴿敛斂领領脸臉猎猟馅餡馆館阎閻阐闡兽獣焕煥鸿鴻渐漸渔漁惭慚惯慣谋謀谍諜谎謊谐諧祸禍谓謂谚諺谜謎弹弾隐隠婶嬸颇頗颈頸绩績绪緒续続骑騎绰綽绳縄维維绵綿绷繃绸綢综綜绽綻绿緑缀綴琼瓊趋趨揽攬搀攙搁擱搂摟搅撹联連韩韓椭橢颊頰雳靂暂暫翘翹辈輩凿鑿辉輝赏賞睐睞喷噴遗遺鹃鵑赋賦赌賭赎贖赐賜赔賠铸鋳铺舖链鏈销銷锁鎖锄鋤锅鍋锈鏽锋鋒锌鋅锐鋭鹅鵝筛篩储儲惩懲释釈鲁魯惫憊馈饋馋饞痪瘓阔闊粪糞溃潰溅濺愤憤窜竄窝窩裤褲谢謝谣謡谤謗谦謙强強缅緬缆纜缉緝缎緞缓緩缔締缕縷骗騙编編骚騒缘縁鹉鵡摄摂摆擺摇揺摊攤鹊鵲蓝藍榄欖赖頼雾霧辐輻辑輯输輸频頻龄齢鉴鑑跷蹺蜗蝸蜕蛻错錯锚錨锡錫锣鑼锤錘锥錐锦錦键鍵锯鋸锰錳签籤简簡毁毀腻膩鹏鵬腾騰鲍鮑颖頴雏雛馏餾酱醤誊謄满満滤沪滥濫滚滾滨浜滩灘窥窺谨謹谬謬缚縛缝縫缠纏缤繽赘贅墙牆蔼藹槛檻酿醸辖轄辗輾颗顆蝇蠅赚賺锹鍬锻鍛镀鍍稳穏箩籮箫簫舆輿鲜鮮馒饅潇瀟赛賽谭譚谱譜骡騾缩縮聪聡蕴蘊樱桜飘飄瞒瞞题題镇鎮镐鎬镑鎊篓簍鲤鯉鲫鯽瘪癟瘫癱颜顔鲨鯊澜瀾额額谴譴鹤鶴缭繚颠顛辙轍鹦鸚赠贈镜鏡赞賛篮籃篱籬鲸鯨瘾癮辩弁濒瀕懒懶缰繮缴繳赡贍鳄鱷辫辮赢贏骤驟嚣囂镰鐮鳍鰭鹰鷹颤顫癣癬鳖鼈鬓鬢鳞鱗躏躪赣贛镶鑲韦韋闩閂讣訃劢勱刍芻邝鄺讦訐讧訌讪訕讫訖驭馭玑璣圹壙扪捫芗薌厍厙钇釔伛傴伥倀伧傖伫佇犷獷凫鳧邬鄔饧餳忏懺讴謳讵詎讷訥纡紆纣紂纥紇纨紈玙璵抟摶坞塢㧐㩳苈藶苋莧苌萇苁蓯苎苧矶磯奁奩轫軔邺鄴呒嘸呓囈呖嚦旸暘呗唄帏幃岘峴岚嵐囵圇钊釗钋釙佥僉奂奐鸠鳩邹鄒饨飩饩餼饪飪饫飫饬飭庑廡疖癤闱闈闳閎闵閔炀煬沣灃沤漚沨渢沩潙怃憮忾愾怅悵怆愴诂詁诃訶诅詛诋詆诌謅诏詔诒詒陇隴陉陘妩嫵妪嫗妫嬀刭剄纭紜纰紕纴紝纶綸纾紓玮瑋匦匭垆壚茏蘢茑蔦茔塋茕煢枥櫪枧梘枨棖枞樅砀碭郏郟轭軛鸢鳶昙曇虮蟣黾黽咛嚀岿巋刿劌剀剴峄嶧钍釷钏釧钒釩钕釹钗釵牦犛侩儈侪儕侬儂刽劊怂慫籴糴戗戧䏝膞枭梟饯餞饴飴疠癘疡瘍兖兗炜煒泷滝泸瀘泺濼泾涇怿懌诓誆诔誄诖詿诘詰诙詼郓鄆祎禕诛誅诜詵诟詬诠詮诣詣诤諍诧詫诨諢诩詡姗姍驽駑绀紺绁紲绂紱驷駟驸駙绉縐绌絀驿駅骀駘珐琺珑瓏顸頇垭埡挝撾挞撻贲賁挦撏荚莢贳貰荜蓽荞蕎荟薈荠薺荥滎荦犖荨蕁荩藎荪蓀荬蕒荮葤栉櫛栊櫳栌櫨栀梔栎櫟柽檉郦酈砗硨殇殤轲軻轳轤轶軼轸軫虿蠆觇覘哓嘵哔嗶哕噦剐剮郧鄖哙噲峣嶢帧幀峤嶠峥崢贶貺钛鈦钡鋇钣鈑钤鈐钫鈁钯鈀笃篤俨儼俪儷胪臚胫脛鸨鴇狯獪飑颮狲猻饷餉孪孿娈孌疬癧疭瘲飒颯闼闥闾閭闿闓阂閡炽熾浃浹浍澮浒滸浔潯恸慟恺愷恻惻恽惲诮誚诰誥诳誑鸩鴆娅婭娆嬈姹奼怼懟绔絝骁驍骅驊绗絎绛絳骈駢顼頊珰璫珲琿埘塒埙壎埚堝贽贄莳蒔莴萵莸蕕鸪鴣莼蓴桡橈桢楨桤榿逦邐砻礱轼軾轾輊辂輅鸫鶇趸躉龀齔鸬鸕鸮鴞蚬蜆唢嗩崂嶗崃崍觊覬赅賅钰鈺钲鉦钴鈷钵鉢钹鈸钺鉞钿鈿铀鈾铂鉑铄鑠铆鉚铈鈰铉鉉铊鉈铋鉍铌鈮铍鈹䥽鏺铎鐸氩氬笕筧颀頎徕徠鸱鴟玺璽鸲鴝猃獫袅嫋饽餑挛攣痈癰痉痙衮袞颃頏阃閫阄鬮訚誾阆閬郸鄲烨燁涞淶涟漣悭慳诹諏诼諑祯禎诿諉谀諛谂諗谄諂谇誶娲媧娴嫺绠綆骊驪绡綃骋騁绥綏绦絛绨綈骎駸鸶鷥焘燾琏璉掳擄鸷鷙掸撣悫愨掼摜萦縈觋覡棁梲棂欞啬嗇匮匱硖硤硗磽鸸鴯龚龔殒殞殓殮赉賚辄輒堑塹啧嘖啭囀啮齧跄蹌蛊蠱蛏蟶帻幘帼幗赇賕赈賑铑銠铗鋏铙鐃铠鎧铡鍘铢銖铣銑铤鋌铧鏵铨銓铩鎩铪鉿铫銚铬鉻铮錚铯銫铰鉸铱銥铳銃铵銨鸹鴰秾穠笺箋笾籩偾僨偻僂皑皚鸻鴴舻艫龛龕猡玀猕獼馃餜馄餛鸾鸞阇闍阈閾阉閹阊閶阋鬩阍閽阏閼粝糲焖燜渍漬渎瀆渑澠渌淥惬愜谌諶谏諫皲皸谑謔裆襠谒謁谔諤谕諭谖諼谗讒谙諳谛諦谝諞粜糶婵嬋绫綾骐騏绮綺绯緋绲緄骓騅绶綬绺綹绻綣绾綰骖驂缁緇靓靚辇輦鼋黿颉頡揿撳蛰蟄蒌蔞椟櫝椤欏赍齎鹁鵓鹂鸝殚殫辊輥辋輞椠槧辍輟辎輜睑瞼跞躒蛱蛺蛲蟯蛳螄蛴蠐喽嘍嵘嶸嵝嶁铻鋙铿鏗锃鋥锂鋰锇鋨锉銼锑銻锒鋃犊犢鹄鵠筚篳牍牘傥儻傧儐傩儺颌頜鹆鵒鱿魷鲀魨鲂魴颍潁飓颶觞觴颎熲亵褻脔臠痨癆痫癇赓賡颏頦鹇鷳阑闌阒闃阕闋鹈鵜溆漵愠慍愦憒喾嚳谟謨裥襉谠讜幂冪谡謖谥諡谧謐骘騭媪媼翚翬骛騖缂緙缃緗缄緘缇緹缈緲缌緦缑緱缒縋缗緡飨饗耢耮骜驁韫韞摅攄摈擯毂轂蓦驀鹋鶓蓟薊蓠蘺蓥鎣颐頤榈櫚碛磧鹌鵪辏輳龃齟韪韙嗫囁跶躂跸蹕跹躚跻躋嗳噯锗鍺锜錡锟錕锢錮锩錈锭錠锱錙氲氳觎覦颔頷腼靦鲆鮃鲇鮎鲈鱸稣穌鲋鮒鲐鮐飕颼馐饈鹑鶉阖闔阗闐阙闕滟灩滢瀅滦灤滪澦慑懾鲎鱟骞騫窦竇谩謾谪謫嫒嬡嫔嬪缙縉缜縝缛縟辔轡骝騮缟縞缡縭缢縊缣縑骟騸觏覯韬韜叆靉撄攖蔷薔蔺藺戬戩鹕鶘槟檳槠櫧酽釅殡殯霁霽辕轅龈齦暧曖蝈蟈鹗鶚嘤嚶罴羆赙賻罂罌鹘鶻锲鍥锴鍇锶鍶锷鍔锸鍤锵鏘镁鎂镂鏤箦簀箧篋箓籙膑臏鲑鮭鲔鮪鲚鱭鲛鮫鲟鱘馑饉銮鑾阚闞鲞鯗糁糝鹚鷀潋瀲潍濰谮譖褛褸谯譙谰讕谲譎嫱嬙鹜鶩骠驃缥縹缦縵缧縲缨纓骢驄缪繆缫繅耧耬璎瓔撷擷撺攛聩聵觐覲鞑韃蕲蘄赜賾樯檣靥靨魇魘餍饜辘轆龉齬龊齪觑覷颙顒踬躓踯躑蝾蠑颚顎噜嚕颛顓镊鑷镉鎘镌鐫镏鎦镒鎰镓鎵镔鑌篑簣鹞鷂鲠鯁鲡鱺鲢鰱鲣鰹鲥鰣鲧鯀鲩鯇觯觶馔饌齑齏谳讞褴襤谵譫屦屨缬纈缮繕缯繒擞擻颞顳颟顢橹櫓橼櫞赝贋飙飆錾鏨辚轔螨蟎䦃鐯镖鏢镗鏜镘鏝镛鏞镝鏑镞鏃镠鏐穑穡魉魎鲮鯪鲱鯡鲲鯤鲳鯧鲴鯝鲵鯢鲷鯛鲻鯔獭獺鹧鷓赟贇廪廩瘿癭斓斕濑瀬颡顙缱繾缲繰缳繯藓蘚檩檁鹩鷯龋齲龌齷蹑躡蹒蹣羁羈镡鐔镢钁镣鐐镦鐓镧鑭镪鏹镫鐙鹪鷦鲼鱝鲽鰈鳀鯷鳃鰓鳅鰍鳇鰉鳊鯿鹫鷲懑懣鹬鷸鳌鰲鞯韉颢顥鹭鷺髅髏镬鑊镭鐳镯鐲雠讎鳎鰨鳏鰥鳐鰩癞癩攒攢霭靄髋髖髌髕籁籟鳔鰾鳕鱈鳗鰻鳙鱅谶讖骥驥缵纘瓒瓚鼍鼉黩黷黪黲镳鑣镴鑞鳜鱖鳝鱔鳟鱒骧驤颦顰鳢鱧癫癲灏灝鹳鸛镵鑱趱趲颧顴戆戇戋戔讱訒钆釓伣俔闫閆䜣訢纩纊玚瑒刬剗坜壢㧑撝轪軑芈羋呙咼飏颺闶閌祃禡诇詗诎詘诐詖屃屓纮紘驲馹纻紵纼紖玱瑲㭎棡钐釤钖鍚郐鄶狝獮鸤鳲迳逕驵駔䌹絅驺騶绋紼绐紿韨韍垲塏荙薘荛蕘荭葒䶮龑轵軹轹轢轺軺昽曨哒噠钜鉅钬鈥钭鈄舣艤鸧鶬飐颭浈湞浉溮浐滻袆褘陧隉绖絰骃駰骉驫莶薟䓖藭桠椏硁硜辀輈辁輇赀貲晔曄晖暉帱幬崄嶮赆贐鸰鴒鱽魛涢溳窎窵袯襏绤綌骍騂琎璡壸壼聍聹萚蘀勚勩䓨罃梾棶厣厴硙磑龁齕啴嘽铏鉶铖鋮铘鋣铚銍稆穭鸺鵂鸼鵃䝙貙脶腡庼廎䴔鵁阌閿裈褌谞諝绹綯骕驌絷縶蒇蕆蒉蕢鹀鵐酦醗觌覿詟讋辌輬龂齗嵚嶔翙翽赑贔赒賙锊鋝锓鋟颋頲筜簹腘膕溁濚溇漊毵毿缊縕缐線骙騤䴖鶄赪赬蓣蕷榅榲榇櫬䃅磾辒轀龆齠鹍鵾赗賵锖錆锘鍩锳鍈锧鑕锬錟䅟穇筼篔鹎鵯腽膃鲉鮋鲊鮓鲌鮊鲏鮍飔颸馌饁瘅癉鹒鶊阘闒煴熅滠灄谫譾鹔鷫缞縗瑷璦蔹蘞槚檟酾釃䴗鶪鹖鶡锺鍾锽鍠锾鍰镃鎡鹙鶖箨籜鲒鮚鲕鮞鲖鮦鲗鰂鲙鱠瘗瘞潆瀠窭窶叇靆蕰薀鹝鷊慭憖䗖螮镆鏌镈鎛镕鎔䴘鷉鹟鶲鲦鰷鲬鯒鹠鶹鹡鶺鹢鷁鹣鶼豮豶鹾鹺篯籛鲭鯖鲰鯫鲹鰺亸嚲懔懍黉黌鹨鷚蟏蠨镤鏷䲠鰆鲾鰏鲿鱨鳁鰮襕襴鬶鬹黡黶镮鐶镱鐿酂酇䲢鰧鳒鰜鹯鸇冁囅䴙鸊鳘鰵彟彠颥顬鳣鱣醖醞藴蘊俞兪䲠鰆"], m=new Map(); for(let i=0;i+1<a.length;i+=2) m.set(a[i],a[i+1]); return m; })();
+function loadV5(){
+  if(!v5P) v5P=(async()=>{
+    await loadOrt();
+    const b=await getData("v5dict-1.bin");
+    const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    v5Dict=["",...t.split("\n")," "];
+    v5Sess=await ort.InferenceSession.create(V5_URL,{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  })().catch(e=>{ v5P=null; throw e; });
+  return v5P;
+}
+function loadV5Det(){ if(!v5DetP) v5DetP=(async()=>{ await loadV5(); v5Det=await ort.InferenceSession.create(V5_DET_URL,{executionProviders:["wasm"],graphOptimizationLevel:"all"}); })().catch(e=>{ v5DetP=null; throw e; }); return v5DetP; }
+async function v5Line(src){
+  const H=48, W=Math.max(16,Math.min(2400,Math.ceil(H*src.width/src.height)));
+  const c=document.createElement("canvas"); c.width=W; c.height=H;
+  const g=c.getContext("2d",{willReadFrequently:true}); g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.imageSmoothingQuality="high"; g.drawImage(src,0,0,W,H);
+  const d=g.getImageData(0,0,W,H).data, n=W*H, x=new Float32Array(3*n);
+  for(let i=0;i<n;i++){ x[i]=d[i*4+2]/127.5-1; x[n+i]=d[i*4+1]/127.5-1; x[2*n+i]=d[i*4]/127.5-1; }
+  const feeds={}; feeds[v5Sess.inputNames[0]]=new ort.Tensor("float32",x,[1,3,H,W]);
+  const out=(await v5Sess.run(feeds))[v5Sess.outputNames[0]], [,T,C]=out.dims, o=out.data;
+  let s="", pmin=1, prev=-1, psum=0, pn=0;
+  for(let t=0;t<T;t++){ let bi=0,bv=-1; for(let k=0;k<C;k++){ const v=o[t*C+k]; if(v>bv){ bv=v; bi=k; } }
+    if(bi!==prev && bi!==0){ s+=v5Dict[bi]||""; if(bv<pmin) pmin=bv; psum+=bv; pn++; } prev=bi; }
+  s=[...s.trim()].map(c=>V5_SJ.get(c)||({"·":"・","•":"・"})[c]||c).join("");
+  return {t:s, p:s?pmin:0, pa:pn?psum/pn:0};
+}
+async function v5Boxes(img){
+  const M=960, k=Math.min(1,M/Math.max(img.width,img.height)), W=Math.max(32,Math.round(img.width*k/32)*32), H=Math.max(32,Math.round(img.height*k/32)*32);
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,W,H);
+  const d=g.getImageData(0,0,W,H).data, n=W*H, x=new Float32Array(3*n), mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225];
+  for(let i=0;i<n;i++){ x[i]=(d[i*4+2]/255-mean[0])/std[0]; x[n+i]=(d[i*4+1]/255-mean[1])/std[1]; x[2*n+i]=(d[i*4]/255-mean[2])/std[2]; }
+  const feeds={}; feeds[v5Det.inputNames[0]]=new ort.Tensor("float32",x,[1,3,H,W]);
+  const out=(await v5Det.run(feeds))[v5Det.outputNames[0]].data;
+  const lab=new Uint8Array(n), boxes=[], sx=img.width/W, sy=img.height/H;
+  for(let i=0;i<n;i++){ if(lab[i]||out[i]<0.3) continue; const st=[i]; lab[i]=1; let x0=W,y0=H,x1=0,y1=0,area=0,sc=0;
+    while(st.length){ const q=st.pop(), qx=q%W, qy=(q-qx)/W; area++; sc+=out[q]; if(qx<x0)x0=qx; if(qx>x1)x1=qx; if(qy<y0)y0=qy; if(qy>y1)y1=qy;
+      for(const r of [q-1,q+1,q-W,q+W]){ if(r<0||r>=n||lab[r]||out[r]<0.3) continue; if((r===q-1&&qx===0)||(r===q+1&&qx===W-1)) continue; lab[r]=1; st.push(r); } }
+    if(area<12 || sc/area<0.6) continue;
+    const dd=area*1.5/(2*((x1-x0+1)+(y1-y0+1)));
+    boxes.push({x0:Math.max(0,(x0-dd)*sx), y0:Math.max(0,(y0-dd)*sy), x1:Math.min(img.width,(x1+1+dd)*sx), y1:Math.min(img.height,(y1+1+dd)*sy)}); }
+  return boxes;
+}
+/* 縦1列の字を1字ずつ切って横に並べ直す（ガリ勉 v5Stack と同じ考え方を簡単にしたもの） */
+function crop(img,b){ const cw=Math.max(1,Math.round(b.x1-b.x0)), ch=Math.max(1,Math.round(b.y1-b.y0)); const cc=document.createElement("canvas"); cc.width=cw; cc.height=ch; cc.getContext("2d").drawImage(img,b.x0,b.y0,cw,ch,0,0,cw,ch); return cc; }
+
+/* ===== 名刺1枚を読む =====
+   字のある場所を見つけ → 1か所ずつ読み → 同じ高さのものを1行にまとめる。
+   字の場所がほとんど縦長なら、名刺が横向きに写っている（または縦書き）ので、回して読み比べる */
+/* ver.1.1：縦書きの名刺（ガリ勉 ver.1.87〜2.0 の、縦1列を1字ずつ並べ直して読む部品） */
+function v5Stack(col){
+  const k=Math.min(1,500/col.height), w=Math.max(1,Math.round(col.width*k)), h=Math.max(1,Math.round(col.height*k));
+  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(col,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, gray=new Float32Array(w*h); let mean=0;
+  for(let i=0;i<w*h;i++){ gray[i]=d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114; mean+=gray[i]; } mean/=w*h;
+  const sorted=Float32Array.from(gray).sort(), lo=sorted[Math.floor(w*h*0.02)], hi=sorted[Math.floor(w*h*0.98)], th=(lo+hi)/2, dark=mean>th;
+  const ink=(x,y)=>dark?gray[y*w+x]<th:gray[y*w+x]>th;
+  const row=new Array(h).fill(0); let x0=w,x1=0;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(ink(x,y)){ row[y]++; if(x<x0)x0=x; if(x>x1)x1=x; }
+  if(x1<x0) return col;
+  const cw=x1-x0+1, runs=[]; let s=-1;
+  for(let y=0;y<=h;y++){ const on=y<h&&row[y]>0; if(on&&s<0) s=y; else if(!on&&s>=0){ runs.push([s,y]); s=-1; } }
+  if(!runs.length) return col;
+  // 字の中のすき間（三・言など）はつなぐ。1字ぶんの高さを超えそうな時だけ、次の字とする
+  const chs=[runs[0].slice()];
+  for(const r of runs.slice(1)){ const cur=chs[chs.length-1], gap=r[0]-cur[1];
+    if(gap<cw*0.12 || (r[1]-cur[0])<=cw*1.1) cur[1]=r[1]; else chs.push(r.slice()); }
+  /* ver.1.87：字と字のすき間が狭い印刷（辛口 など）で2字が1つにつながった時は、一番広いすき間で分け直す */
+  for(let guard=0;guard<20;guard++){
+    const i=chs.findIndex(a=>a[1]-a[0]>cw*1.35); if(i<0) break;
+    const [a,b]=chs[i], inner=runs.filter(r=>r[0]>a && r[1]<=b);
+    let best=-1,bv=1e9; for(let j=0;j<inner.length;j++){ const cut=inner[j][0], h1=cut-a, h2=b-cut; const v=Math.abs(h1-cw)+Math.abs(h2-cw)*0.5; if(h1>=cw*0.4 && h2>=cw*0.3 && v<bv){ bv=v; best=cut; } }
+    if(best<0){
+      /* ver.1.90：字と字がくっついて すき間がない時（帯の白い字など）は、1字ぶん下あたりの、字の線が一番少ない所で切る */
+      let vy=-1,vv=1e9; for(let y=Math.round(a+cw*0.75);y<=Math.min(b-Math.round(cw*0.3),Math.round(a+cw*1.25));y++){ if(row[y]<vv){ vv=row[y]; vy=y; } }
+      if(vy<0 || vv>cw*0.35) break;
+      chs.splice(i,1,[a,vy],[vy,b]); continue;
+    }
+    const gapEnd=best, prevEnd=Math.max(...runs.filter(r=>r[1]<=best).map(r=>r[1]));
+    chs.splice(i,1,[a,prevEnd],[gapEnd,b]);
+  }
+  if(chs.length<=1) return col;
+  const pad=Math.round(cw*0.12), H=Math.max(...chs.map(a=>a[1]-a[0]))+pad*2, cellW=cw+pad*2;
+  const o=document.createElement("canvas"); o.width=Math.round(chs.length*cellW/k); o.height=Math.round(H/k);
+  /* ver.2.0：すき間を、紙の色（字のない所の平均の色）でうめる。真っ白でうめると、色のついた紙では字の箱のふちが線に見え、一 を 二 と読んでいた */
+  let br=0,bgc=0,bb=0,bn=0; for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(!ink(x,y)){ const i=(y*w+x)*4; br+=d[i]; bgc+=d[i+1]; bb+=d[i+2]; bn++; }
+  const avg=bn?[br/bn,bgc/bn,bb/bn].map(Math.round):null, plain=!avg||(dark?Math.min(...avg)>=235:Math.max(...avg)<=20);   // 白い紙（黒い地）は今まで通り
+  const og=o.getContext("2d"); og.fillStyle=dark?"#fff":"#000"; og.fillRect(0,0,o.width,o.height);
+  chs.forEach(([a,b],i)=>{ const sx=(x0-pad)/k, sy=(a-pad)/k, sw=cellW/k, sh=(b-a+pad*2)/k;
+    og.drawImage(col,sx,sy,sw,sh,i*cellW/k,(o.height-sh)/2,sw,sh); });
+  /* ver.2.0：色のついた紙は、紙の色が白になるように明るさをそろえる（字の箱のふちが線に見えて、一 を 二 と読まないように） */
+  if(!plain && dark){ try{ const im=og.getImageData(0,0,o.width,o.height), q=im.data, f=avg.map(v=>255/Math.max(40,v));
+    for(let i=0;i<q.length;i+=4){ q[i]=Math.min(255,q[i]*f[0]); q[i+1]=Math.min(255,q[i+1]*f[1]); q[i+2]=Math.min(255,q[i+2]*f[2]); } og.putImageData(im,0,0); }catch(e){} }
+  /* 小さいかな（っ・ょ など）の場所を覚えておく：ほかの字より縦も横も小さい字 */
+  const dims=chs.map(([a,b])=>{ let xa=w,xb=-1,ya=b,yb=a-1; for(let y=a;y<b;y++) for(let x=0;x<w;x++) if(ink(x,y)){ if(x<xa)xa=x; if(x>xb)xb=x; if(y<ya)ya=y; if(y>yb)yb=y; } return [Math.max(0,xb-xa+1),Math.max(0,yb-ya+1)]; });
+  const med=a=>{ const t=a.slice().sort((x,y)=>x-y); return t[Math.floor(t.length/2)]||1; }, mw=med(dims.map(d=>d[0])), mh=med(dims.map(d=>d[1]));
+  o.dims=dims; o.cw=cw;
+  o.nch=chs.length; o.geo={x0,x1,top:chs[0][0],bot:chs[chs.length-1][1],k,dark};
+  return o;
+}
+/* ver.1.89：縦1列を、同じ高さで n 字に等分して横に並べ直す（すき間で切るのが うまくいかない時の、もう一つの案） */
+function v5StackN(col,g,n){
+  const {x0,x1,top,bot,k,dark}=g, cw=x1-x0+1, H=(bot-top)/n, pad=Math.round(cw*0.08), cellW=cw+pad*2;
+  const o=document.createElement("canvas"); o.width=Math.round(n*cellW/k); o.height=Math.round((H+pad*2)/k);
+  const og=o.getContext("2d"); og.fillStyle=dark?"#fff":"#000"; og.fillRect(0,0,o.width,o.height);
+  for(let i=0;i<n;i++){ const sx=(x0-pad)/k, sy=(top+i*H-pad)/k, sw=cellW/k, sh=(H+pad*2)/k; og.drawImage(col,sx,sy,sw,sh,i*cellW/k,0,sw,sh); }
+  return o;
+}
+const V5_FULLH={"つ":0.63,"よ":0.83,"ゆ":0.85,"や":0.86,"ツ":0.76,"ヨ":0.7,"ヤ":0.8,"ユ":0.65};   // よく使う小さいかな（っ・ょ・ゅ・ゃ）だけ
+const V5_SMALL={"つ":"っ","よ":"ょ","や":"ゃ","ゆ":"ゅ","あ":"ぁ","い":"ぃ","う":"ぅ","え":"ぇ","お":"ぉ","ツ":"ッ","ヨ":"ョ","ヤ":"ャ","ユ":"ュ","ア":"ァ","イ":"ィ","ウ":"ゥ","エ":"ェ","オ":"ォ"};
+/* 縦1列を読む：すき間で切った案と、等分した案（字の数 ±1）を読み比べ、一番自信の高いものを選ぶ */
+async function v5ReadColumn(part){
+  const st=v5Stack(part); let best=await v5Line(st);
+  /* 小さいかな：読んだかなの、ふつうの大きさの時の高さ（字の大きさに対する割合）より はっきり低ければ、小さいかなにする（つ→っ、よ→ょ） */
+  if(st.dims && [...best.t].length===st.nch){ const a=[...best.t], em=Math.max(st.cw/0.95, Math.max(...st.dims.map(d=>d[1]))/0.94);
+    a.forEach((c,i)=>{ const full=V5_FULLH[c]; if(full && st.dims[i][1]/em<full*0.9) a[i]=V5_SMALL[c]; }); best.t=a.join(""); }
+  if(st.geo && best.pa<0.97){
+    const n0=st.nch;
+    const L=x=>[...x.t].length;
+    for(const n of [n0-1,n0,n0+1]){ if(n<1||n>20) continue; const x=await v5Line(v5StackN(part,st.geo,n));
+      if(!x.t) continue;
+      const okLen=L(x)>=L(best) || (L(x)>=2 && L(x)>=L(best)-1);   // 字を減らすのは1字まで（2字の言葉が1字になるのは防ぐ）
+      if((x.pa>best.pa+0.05 && x.p>=best.p && okLen) || (L(best)<n0 && L(x)>L(best) && L(x)<=n0 && x.pa>=0.85)) best=x; }   // 字が抜けた時は、等分して字の数がそろった案を採る
+  }
+  return best;
+}
+
+const isTall=b=>(b.y1-b.y0)>(b.x1-b.x0)*1.3;
+function rot90(cv,deg){ return toCanvas(cv,99999,deg); }
+/* 1か所を読む。vert：縦書きの列として読む */
+async function readBox(img,b,vert){
+  if(vert){ const r=await v5ReadColumn(crop(img,b)); return r; }
+  let r=await v5Line(crop(img,b));
+  // 自信がない時・数字のある行（住所・電話）は、まわりを少し広げて読み直し、良いほうを使う（端の字が欠けるのを防ぐ）
+  if(r.p<0.97||/\d/.test(r.t)){ const h=b.y1-b.y0, b2={x0:Math.max(0,b.x0-h*0.3),y0:Math.max(0,b.y0-h*0.25),x1:Math.min(img.width,b.x1+h*0.3),y1:Math.min(img.height,b.y1+h*0.25)}; const r2=await v5Line(crop(img,b2));
+    const l1=r.t.replace(/\s/g,"").length, l2=r2.t.replace(/\s/g,"").length;
+    if((l2>l1&&r2.pa>=r.pa-0.03)||(l2>=l1&&r2.pa>r.pa+0.01)) r=r2; }
+  return r;
+}
+const junk=t=>!t||!t.replace(/[\s|丨l1I.,:;'"`ー一_\-]/g,"").length;
+async function readOnce(img,vertMode,boxes){
+  boxes=boxes||(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
+  const items=[];
+  for(const b of boxes){ const v=vertMode&&isTall(b), r=await readBox(img,b,v);
+    if(!junk(r.t)) items.push(Object.assign({},b,r,{vert:v,sz:v?b.x1-b.x0:b.y1-b.y0})); }
+  return {items,boxes,vert:!!vertMode};
+}
+const avgP=items=>{ let s=0,n=0; for(const x of items){ const L=[...x.t].length; s+=x.pa*L; n+=L; } return n?s/n:0; };
+/* 名刺の向きを決める。字の場所が縦長ばかりの時は「縦書きの名刺」か「横書きの名刺を横に倒して撮った」かのどちらか。
+   大きい字の所をいくつか、縦書きとして・右に回して・左に回して読み比べ、一番自信の高い読み方にする（全部を3回読むより速い） */
+async function pickTallMode(img,boxes){
+  const big=boxes.filter(isTall).sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)).slice(0,4);
+  const sc={v:0,r90:0,r270:0};
+  for(const b of big){ const c=crop(img,b);
+    sc.v+=(await v5ReadColumn(c)).pa; sc.r90+=(await v5Line(rot90(c,90))).pa; sc.r270+=(await v5Line(rot90(c,270))).pa; }
+  return Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
+}
+async function readCard(img,auto){
+  const boxes=(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
+  const tall=boxes.filter(isTall).length;
+  let best;
+  if(auto && boxes.length && tall>boxes.length*0.5){
+    const m=await pickTallMode(img,boxes);
+    if(m==="v") best={canvas:img,rot:0,...(await readOnce(img,true,boxes))};
+    else { const d=m==="r90"?90:270, cv=rot90(img,d); best={canvas:cv,rot:d,...(await readOnce(cv,false))}; }
+  } else {
+    best={canvas:img,rot:0,...(await readOnce(img,false,boxes))};
+    if(auto && avgP(best.items)<0.75){ const cv=rot90(img,180), r=await readOnce(cv,false);   // さかさま？
+      if(avgP(r.items)>avgP(best.items)+0.03 && r.items.length>=best.items.length*0.6) best={canvas:cv,rot:180,...r}; }
+  }
+  const items=best.items, V=best.vert;
+  /* 同じ行（縦書きは同じ列）の字をまとめる。縦書きは右の列から */
+  const mid=it=>V?(it.x0+it.x1)/2:(it.y0+it.y1)/2;
+  items.sort((a,b)=>V?mid(b)-mid(a):mid(a)-mid(b));
+  const rows=[];
+  for(const it of items){ const m=mid(it);
+    const r=rows.find(r=>Math.abs(r.m-m)<Math.min(r.h,it.sz)*0.5);
+    if(r){ r.items.push(it); r.h=Math.max(r.h,it.sz); } else rows.push({m,h:it.sz,items:[it]}); }
+  for(const r of rows){ r.items.sort((a,b)=>V?a.y0-b.y0:a.x0-b.x0); r.t=r.items.map(x=>x.t).join(" "); r.p=Math.min(...r.items.map(x=>x.p)); r.sz=Math.max(...r.items.map(x=>x.sz)); }
+  rows.sort((a,b)=>V?b.m-a.m:a.m-b.m);
+  /* 控え画像：枠で撮った時は名刺そのものなので全体。写真から選んだ時は字のある所のまわりを切り出す */
+  let cut=null;
+  if(!img.framed && items.length){ let x0=1e9,y0=1e9,x1=0,y1=0; for(const b of items){ x0=Math.min(x0,b.x0); y0=Math.min(y0,b.y0); x1=Math.max(x1,b.x1); y1=Math.max(y1,b.y1); }
+    const m=Math.max(x1-x0,y1-y0)*0.06; cut={x0:Math.max(0,x0-m),y0:Math.max(0,y0-m),x1:Math.min(best.canvas.width,x1+m),y1:Math.min(best.canvas.height,y1+m)}; }
+  return {rows,canvas:best.canvas,rot:best.rot,crop:cut};
+}
+</script>
+
+<script>
+/* ===== 読んだ文字を項目に振り分ける =====
+   決まり：@ があればメール、070/080/090 は携帯、FAX の印があれば FAX、〒・都道府県・市区町村は住所、
+   株式会社・病院などは社名、部長・課長などは役職。残りの中で一番大きな字の行が名前。 */
+const PHONE_RE=/(?:\+81[\s\-]?)?\(?0\d{1,4}\)?[\s\-]{0,2}\d{1,4}[\s\-]{0,2}\d{3,4}/g;
+const PREF="北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県";
+const CO_RE=/株式会社|有限会社|合同会社|合資会社|\(株\)|\(有\)|㈱|㈲|医療法人|社会医療法人|社会福祉法人|学校法人|宗教法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人|独立行政法人|国立研究開発法人|地方独立行政法人|特定非営利活動法人|NPO法人|協同組合|生活協同組合|農業協同組合|漁業協同組合|信用金庫|信用組合|銀行|証券|保険|病院|医療センター|クリニック|医院|診療所|歯科|薬局|大学|学校|専門学校|研究所|事務所|協会|組合|商会|商店|工業|製作所|産業|建設|工務店|ホールディングス|グループ|市役所|町役場|村役場|県庁|府庁|都庁|役所|Co\.,?\s?Ltd|Inc\.?|Corp\.?|Corporation|Company|LLC|K\.K\./i;
+const TITLE_RE=/課長補佐|部長補佐|課長代理|部長代理|支店長代理|代表取締役|取締役|執行役員|代表理事|理事長|副理事長|理事|監事|会長|副会長|社長|副社長|専務|常務|本部長|事業部長|副部長|部長|次長|課長|係長|主任|主査|主幹|参事|室長|所長|支店長|支社長|店長|工場長|院長|副院長|事務長|看護部長|看護師長|師長|主任看護師|センター長|局長|顧問|相談役|社員|マネージャー|マネジャー|ディレクター|リーダー|チーフ|プロデューサー|コンサルタント|アドバイザー|スペシャリスト|エンジニア|担当|医師|歯科医師|看護師|薬剤師|理学療法士|作業療法士|言語聴覚士|義肢装具士|社会福祉士|介護福祉士|ケアマネジャー|介護支援専門員|管理栄養士|技師|教授|准教授|講師|助教|教諭|校長|教頭|弁護士|税理士|司法書士|行政書士|社会保険労務士|公認会計士|一級建築士|代表|President|CEO|COO|CFO|CTO|Director|Manager|Chief|Officer|Engineer|Sales/i;
+const TITLE_WORDS=TITLE_RE.source.split("|").filter(x=>/^[\u3400-\u9fff\u30a0-\u30ff]+$/.test(x)).sort((x,y)=>y.length-x.length);
+const TITLE_HEAD=new RegExp("^(?:"+TITLE_WORDS.join("|")+")"), TITLE_TAIL=new RegExp("(?:"+TITLE_WORDS.join("|")+")$");
+const DEPT_RE=/(本部|事業部|営業部|[^\s]{1,8}部|[^\s]{1,8}課|[^\s]{1,8}室|[^\s]{1,8}係|[^\s]{1,6}グループ|[^\s]{1,8}支店|[^\s]{1,8}支社|[^\s]{1,8}営業所|[^\s]{1,8}センター|[^\s]{1,6}科|[^\s]{1,6}病棟)$/;
+const fmtPhone=s=>{ let d=String(s).normalize("NFKC").replace(/^\+81[\s\-]?/,"0").replace(/[()\s]/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,""); if(!/-/.test(d)){ const x=d; if(/^0[789]0\d{8}$/.test(x)) d=x.slice(0,3)+"-"+x.slice(3,7)+"-"+x.slice(7); else if(/^0120\d{6}$/.test(x)) d=x.slice(0,4)+"-"+x.slice(4,7)+"-"+x.slice(7); } return d; };
+const pdigits=s=>String(s).normalize("NFKC").replace(/^\+81/,"0").replace(/\D/g,"");
+function findEmail(t){
+  // 読み取りで @ や . のまわりに空白が入ることがあるので詰めて探す
+  const s=t.normalize("NFKC").replace(/\s*@\s*/g,"@").replace(/(@[^\s]*?)\s*\.\s*/g,"$1.").replace(/[，,]/g,".");
+  const m=s.match(/[A-Za-z0-9][A-Za-z0-9._%+\-]*@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}/);
+  return m?m[0].replace(/\.$/,""):"";
+}
+/* 縦書きの「ー」は「一」や「|」に読まれやすい。「一」が 1 か ー かを、電話番号（3つに分かれて合計10〜11桁）・郵便番号（3桁-4桁）の形に合うように決める */
+function kanjiNum(m){
+  if(!/[〇零]/.test(m)) return m;
+  const cs=[...m], amb=[]; cs.forEach((c,i)=>{ if(c==="一") amb.push(i); });
+  if(amb.length>8) return m;
+  const fix=(mask)=>cs.map((c,i)=>{ const k=amb.indexOf(i); if(k>=0) return (mask>>k&1)?"-":"1"; return KNUM[c]!==undefined?KNUM[c]:"-"; }).join("").replace(/-+/g,"-").replace(/^-|-$/g,"");
+  let best=null;
+  for(let mask=0;mask<(1<<amb.length);mask++){ const t=fix(mask), g=t.split("-"), dg=t.replace(/-/g,"");
+    const phone=g.length===3&&/^0/.test(g[0])&&g[0].length<=5&&g[1].length>=1&&g[1].length<=4&&g[2].length===4&&(dg.length===10||(dg.length===11&&/^0[789]0/.test(dg)));
+    const zip=g.length===2&&g[0].length===3&&g[1].length===4;
+    if(phone||zip){ best=t; break; } }
+  return best||m;
+}
+const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5","六":"6","七":"7","八":"8","九":"9"};
+function normLine(t){
+  return String(t).normalize("NFKC").replace(/攜/g,"携")
+    .replace(/[〇零一二三四五六七八九][〇零一二三四五六七八九ー\-−‐|丨lI]{6,}/g,kanjiNum)   // 縦書きの漢数字の電話番号・郵便番号（〇九五ー…）
+    .replace(/(^|\s)[亍于干丁T〒]\s?(?=\d{3}\s?-?\s?\d{4}(?!\d))/g,"$1〒")   // 〒 を 亍・于 と読み違えた時
+    .replace(/([0-9])[ー一−‐―–—~〜](?=[0-9])/g,"$1-")      // 数字の間の長音・ダッシュはハイフン
+    .replace(/([0-9])\s*[ー一−‐―–—]\s*(?=[0-9])/g,"$1-")
+    .replace(/[（]/g,"(").replace(/[）]/g,")").replace(/\s+/g," ").trim();
+}
+function parseCard(rows){
+  const card={company:"",name:"",kana:"",title:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
+  const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
+  const setF=(k,v,p)=>{ if(!v) return; if(!card[k]){ card[k]=v; conf[k]=p; } else if(k==="tel"||k==="mobile"||k==="fax"||k==="email"){ if(!card[k].includes(v)) memo.push(({tel:"電話",mobile:"携帯",fax:"FAX",email:"メール"})[k]+"："+v); } };
+  /* 1) メール・ホームページ・電話・郵便番号を取り出す */
+  for(const r of R){
+    let t=r.t;
+    const em=findEmail(t); if(em){ setF("email",em,r.p); t=t.replace(/\s*@\s*/g,"@").split(" ").filter(w=>!w.includes("@")&&!(w.length>1&&em.toLowerCase().includes(w.toLowerCase()))).join(" ").replace(/E-?mail|Ｅメール|メール/ig,""); }
+    const um=t.match(/(?:https?:\/\/)?(?:www\.)[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/[^\s]*)?|https?:\/\/[^\s]+/i) || (!em && t.match(/\b[A-Za-z0-9\-]+\.(?:co\.jp|or\.jp|ne\.jp|ac\.jp|go\.jp|lg\.jp|ed\.jp|jp|com|net|org)(?:\/[^\s]*)?\b/i));
+    if(um){ setF("url",um[0],r.p); t=t.replace(um[0],"").replace(/URL|HP|Web|ホームページ/ig,""); }
+    // 郵便番号
+    const pm=t.match(/〒\s?(\d{3})\s?-?\s?(\d{4})/)||t.match(/(?:^|[^\d\-])(\d{3})-(\d{4})(?![\d\-])(?=.*(?:都|道|府|県|市|区|町|村|郡))/);
+    if(pm){ r.zip=`〒${pm[1]}-${pm[2]}`; t=t.replace(pm[0].replace(/^[^\d〒]/,""),"").trim(); }
+    // 電話（印を見て 電話・携帯・FAX に分ける）
+    PHONE_RE.lastIndex=0; let m; const found=[];
+    while((m=PHONE_RE.exec(t))){ const dg=pdigits(m[0]); if(dg.length<10||dg.length>11) continue; found.push({s:m[0],i:m.index,dg}); }
+    for(const f of found){
+      const before=t.slice(Math.max(0,f.i-14),f.i);
+      const lab=(before.match(/(FAX|Fax|fax|F|ファックス|ファクス|ＦＡＸ|TEL|Tel|tel|T|電話|代表|直通|携帯|Mobile|MOBILE|mobile|Mob|Cell|CELL|M|PHS)[\s.:：)\]]*$/)||[])[1]||"";
+      let k=/^(FAX|Fax|fax|F|ファックス|ファクス|ＦＡＸ)$/.test(lab)?"fax":/^(携帯|Mobile|MOBILE|mobile|Mob|Cell|CELL|M|PHS)$/.test(lab)?"mobile":"tel";
+      if(/^0[789]0\d{8}$/.test(f.dg) && k!=="fax") k="mobile";
+      setF(k,fmtPhone(f.s),r.p);
+    }
+    for(const f of found) t=t.replace(f.s," ");
+    if(found.length) t=t.replace(/\(?(代表|直通)\)?/g," ").replace(/(TEL|Tel|tel|FAX|Fax|fax|電話|携帯|Mobile|MOBILE|mobile|PHS|ファックス|ファクス)[\s.:：]*/g," ").replace(/(^|\s)[TFM][\s.:：]*(?=\s|$)/g," ");
+    t=t.replace(/[/|｜]/g," ").replace(/\s+/g," ").trim();
+    r.left=t;
+  }
+  /* 2) 住所（〒の行、都道府県・市区町村＋番地の行。次の行がビル名なら続ける） */
+  const ADDR_RE=new RegExp(`(${PREF})|[^\\s]{1,6}[市区町村郡](?:[^\\s]{0,12})\\d|丁目|番地|番\\d|\\d+-\\d+(?:-\\d+)?`);
+  let ai=-1;
+  for(let i=0;i<R.length;i++){ const r=R[i]; if(r.used||(!r.left&&!r.zip)) continue;
+    const isA=(r.zip&&(r.left===""||ADDR_RE.test(r.left)||/[都道府県市区町村]/.test(r.left))) || (new RegExp(PREF).test(r.left)&&/\d|丁目|番/.test(r.left)) || (/[市区町村郡]/.test(r.left)&&/\d|丁目|番地/.test(r.left)&&!CO_RE.test(r.left));
+    if(!isA) continue;
+    if(card.addr){ if(r.zip||new RegExp(PREF).test(r.left)) { memo.push("住所："+[r.zip,r.left].filter(Boolean).join(" ")); r.used=1; } continue; }
+    let a=[r.zip,r.left.replace(/^(住所|所在地|本社|本店|Address)[\s:：]*/,"")].filter(Boolean).join(" ");
+    r.used=1; ai=i; let p=r.p;
+    // 次の行：〒だけの行の後の住所、またはビル名・階
+    for(let j=i+1;j<=i+2&&j<R.length;j++){ const nx=R[j]; if(nx.used||!nx.left||TITLE_RE.test(nx.left)) break;
+      const bld=/ビル|ビルディング|タワー|マンション|ハイツ|プラザ|会館|[0-9]+\s?(F|階)\b|号室|棟/.test(nx.left);
+      if((r.zip&&!r.left&&j===i+1&&ADDR_RE.test(nx.left)) || (bld&&!CO_RE.test(nx.left)) || /^\d+[-\d]*\s*$/.test(nx.left)){ a+=" "+nx.left; nx.used=1; p=Math.min(p,nx.p); } else break; }
+    // 〒の行の前の行が住所の続き（郵便番号が後ろにある名刺）
+    card.addr=a.trim(); conf.addr=p;
+  }
+  /* 3) 社名 */
+  const coScore=r=>{ if(r.used||!r.left) return -1; let s=0; const m=r.left.match(CO_RE); if(m) s+=10; if(/株式会社|有限会社|合同会社|法人|㈱|\(株\)|病院|銀行|大学|Co\.|Inc|Corp/i.test(r.left)) s+=5; if(TITLE_RE.test(r.left)&&!m) s-=8; if(/[0-9]{3,}/.test(r.left)) s-=4; return s>0?s+r.sz/1000:-1; };
+  let ci=-1, cs=0; R.forEach((r,i)=>{ const s=coScore(r); if(s>cs){ cs=s; ci=i; } });
+  if(ci>=0){ const r=R[ci]; let t=r.left; r.used=1;
+    // 「株式会社」だけが別の行に分かれた時は、となりの行とつなぐ
+    if(/^(株式会社|有限会社|合同会社|医療法人|社会医療法人|社会福祉法人|学校法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人)$/.test(t)){ const nb=R[ci+1]&&!R[ci+1].used&&R[ci+1].left?R[ci+1]:null; if(nb){ t+=" "+nb.left; nb.used=1; } }
+    // 「医療法人〇〇会」と「〇〇病院」のように2行に分かれた社名はつなぐ
+    const LEGAL=/法人|株式会社|有限会社|合同会社|グループ|ホールディングス/;
+    for(const j of [ci-1,ci+1]){ const q=R[j]; if(!q||q.used||!q.left||TITLE_RE.test(q.left)&&!CO_RE.test(q.left)) continue;
+      if(CO_RE.test(q.left)&&(LEGAL.test(q.left)||LEGAL.test(t))){ t=j<ci?q.left+" "+t:t+" "+q.left; q.used=1; } }
+    card.company=t; conf.company=r.p; }
+  /* 4) 役職・部署 と 名前 */
+  const titleParts=[];
+  const nameCands=[];
+  for(const r of R){ if(r.used||!r.left) continue;
+    const toks=r.left.split(" ").filter(Boolean), tl=[], nm=[];
+    for(let w of toks){
+      // 「代表取締役田中誠」のように役職と名前がくっついている時は、前後の役職を切り離す
+      if(/^[\u3400-\u9fff\u3040-\u30ff々ヶ]+$/.test(w)){ let pre="",suf="",m;
+        while((m=w.match(TITLE_HEAD))&&m[0].length<w.length){ pre+=m[0]; w=w.slice(m[0].length); }
+        while((m=w.match(TITLE_TAIL))&&m[0].length<w.length){ suf=m[0]+suf; w=w.slice(0,-m[0].length); }
+        if((pre||suf)&&[...w].length>=2&&[...w].length<=6&&!DEPT_RE.test(w)&&!TITLE_RE.test(w)&&!CO_RE.test(w)){ if(pre) tl.push(pre); if(suf) tl.push(suf); nm.push(w); continue; }
+        w=pre+w+suf; }
+      if(TITLE_RE.test(w)||DEPT_RE.test(w)&&w.length<=12&&!/^[\u3040-\u30ff]+$/.test(w)) tl.push(w);
+      else nm.push(w);
+    }
+    const nmS=nm.join(" ");
+    const jpName=/^[\u3400-\u9fff\u3040-\u309f\u30a0-\u30ff々〆ヶ\s]+$/.test(nmS) && [...nmS.replace(/\s/g,"")].length>=2 && [...nmS.replace(/\s/g,"")].length<=8;
+    const enName=/^[A-Z][a-zA-Z.\-']+(\s[A-Z][a-zA-Z.\-']+){1,2}$/.test(nmS);
+    if(tl.length && (!nm.length || jpName)){ titleParts.push({t:tl.join(" "),p:r.p,r}); if(jpName) nameCands.push({t:nmS,sz:r.sz,p:r.p,r,jp:1}); else r.used=1; continue; }
+    if(jpName) nameCands.push({t:nmS,sz:r.sz,p:r.p,r,jp:1});
+    else if(enName) nameCands.push({t:nmS,sz:r.sz*0.6,p:r.p,r,jp:0});
+  }
+  nameCands.sort((a,b)=>b.jp-a.jp||b.sz-a.sz);
+  if(nameCands.length){ const n=nameCands[0]; let t=n.t;
+    // 「山田太郎」→ 姓と名の間に空白がない時はそのまま（よみ・連絡先では1つの名前として扱う）
+    card.name=t; conf.name=n.p; n.r.used=1;
+    // 2番目の候補がローマ字の名前ならメモへ
+    for(const c of nameCands.slice(1)) if(!c.jp && !c.r.used){ memo.push(c.t); c.r.used=1; }
+  }
+  if(titleParts.length){ card.title=titleParts.map(x=>x.t).join(" "); conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
+  /* 5) 社名が見つからない時：一番上の、大きめの字の残りの行 */
+  if(!card.company){ const c=R.find(r=>!r.used&&r.left&&!/^[A-Za-z0-9\s.,\-]+$/.test(r.left)&&[...r.left].length>=2); if(c){ card.company=c.left; conf.company=0; c.used=1; } }
+  /* 6) 残りはメモ（ローマ字の社名・キャッチコピーなど） */
+  for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2) memo.push(t); }
+  card.memo=memo.join("\n");
+  const warn=["company","name","title","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
+  for(const k of ["company","name"]) if(!card[k]) warn.push(k);
+  return {card,warn};
+}
+</script>
+
+<script>
+/* 起動 */
+(async()=>{
+  try{ await openDB(); await reload(); }catch(e){ $("list").innerHTML=`<div class="empty">保存の場所を開けませんでした。<br>${esc(e&&e.message||e)}</div>`; }
+  if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+  // 読み取りエンジンは、開いて少したったら裏で先に取り込んでおく（最初の1枚の待ち時間を短く）
+  window.addEventListener("load",()=>setTimeout(()=>{ if(navigator.onLine) loadV5Det().catch(()=>{}); },2500));
+})();
+</script>
+</body>
+</html>
