@@ -132,7 +132,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.6（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.7（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -822,6 +822,8 @@ function normLine(t){
     .replace(/(^|[^\d])\(?(0\d{1,4})\s*\)?[\s\-]*\(\s*(\d{1,4})\s*\)[\s\-]*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.4：095(839)8002 のようなかっこの区切り
     .replace(/[（]/g,"(").replace(/[）]/g,")").replace(/\s+/g," ").trim();
 }
+/* ver.1.6：認証マーク（ISO・bsi など）や ロゴの短いローマ字・数字だけの行はメモに入れない */
+const MEMO_JUNK=t=>/ISO\s?\d|JIS\s?Q|ISMS|JQA|JACO|BSI|FM\s?\d{4,}|EMS\s?\d{4,}|QMS|プライバシーマーク|Pマーク/i.test(t) || (/^[\x20-\x7e]+$/.test(t) && !/[A-Za-z]{2,}\s[A-Za-z]{2,}\s/.test(t) && t.replace(/\s/g,"").length<=8);
 function parseCard(rows){
   const card={company:"",name:"",kana:"",title:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
   const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
@@ -887,7 +889,7 @@ function parseCard(rows){
       if(/^[\u3400-\u9fff\u3040-\u30ff々ヶ]+$/.test(w)){ let pre="",suf="",m;
         while((m=w.match(TITLE_HEAD))&&m[0].length<w.length){ pre+=m[0]; w=w.slice(m[0].length); }
         while((m=w.match(TITLE_TAIL))&&m[0].length<w.length){ suf=m[0]+suf; w=w.slice(0,-m[0].length); }
-        if((pre||suf)&&[...w].length>=2&&[...w].length<=6&&!DEPT_RE.test(w)&&!TITLE_RE.test(w)&&!CO_RE.test(w)){ if(pre) tl.push(pre); if(suf) tl.push(suf); nm.push(w); continue; }
+        if((pre||suf)&&[...w].length>=2&&[...w].length<=6&&!/[\u30a0-\u30ff]|エリア|地区|地域|方面|担当/.test(w)&&!DEPT_RE.test(w)&&!TITLE_RE.test(w)&&!CO_RE.test(w)){ if(pre) tl.push(pre); if(suf) tl.push(suf); nm.push(w); continue; }
         w=pre+w+suf; }
       if(TITLE_RE.test(w)||DEPT_RE.test(w)&&w.length<=12&&!/^[\u3040-\u30ff]+$/.test(w)) tl.push(w);
       else nm.push(w);
@@ -895,22 +897,29 @@ function parseCard(rows){
     const nmS=nm.join(" ");
     const jpName=/^[\u3400-\u9fff\u3040-\u309f\u30a0-\u30ff々〆ヶ\s]+$/.test(nmS) && [...nmS.replace(/\s/g,"")].length>=2 && [...nmS.replace(/\s/g,"")].length<=8;
     const enName=/^[A-Z][a-zA-Z.\-']+(\s[A-Z][a-zA-Z.\-']+){1,2}$/.test(nmS);
+    // ver.1.6：役職の行に付いたローマ字（SHILAC のような会社のロゴ）は役職の邪魔をしない。ロゴは捨てる
+    if(tl.length && nm.length && nm.every(w=>/^[A-Za-z0-9&.\-]+$/.test(w))){ const dom=(card.email.split("@")[1]||"")+" "+card.url;
+      for(const w of nm) if(!(/^[A-Z0-9&.\-]+$/.test(w)||dom.toLowerCase().includes(w.toLowerCase()))) memo.push(w);
+      titleParts.push({t:tl.join(" "),p:r.p,r}); r.used=1; continue; }
     if(tl.length && (!nm.length || jpName)){ titleParts.push({t:tl.join(" "),p:r.p,r}); if(jpName) nameCands.push({t:nmS,sz:r.sz,p:r.p,r,jp:1}); else r.used=1; continue; }
     if(jpName) nameCands.push({t:nmS,sz:r.sz,p:r.p,r,jp:1});
     else if(enName) nameCands.push({t:nmS,sz:r.sz*0.6,p:r.p,r,jp:0});
   }
-  nameCands.sort((a,b)=>b.jp-a.jp||b.sz-a.sz);
+  const kanaOnly=c=>/^[\u3040-\u30ff\s]+$/.test(c.t);
+  nameCands.sort((a,b)=>b.jp-a.jp||kanaOnly(a)-kanaOnly(b)||b.sz-a.sz);
   if(nameCands.length){ const n=nameCands[0]; let t=n.t;
     // 「山田太郎」→ 姓と名の間に空白がない時はそのまま（よみ・連絡先では1つの名前として扱う）
     card.name=t; conf.name=n.p; n.r.used=1;
     // 2番目の候補がローマ字の名前ならメモへ
     for(const c of nameCands.slice(1)) if(!c.jp && !c.r.used){ memo.push(c.t); c.r.used=1; }
+    // ver.1.6：名刺に書いてある ふりがな（つぐら ひろかず）は「よみ」へ
+    if(!kanaOnly(n)){ const k=nameCands.find(c=>c!==n&&c.jp&&kanaOnly(c)&&!c.r.used); if(k){ card.kana=k.t.replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)); k.r.used=1; } }
   }
-  if(titleParts.length){ card.title=titleParts.map(x=>x.t).join(" "); conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
+  if(titleParts.length){ card.title=titleParts.map(x=>x.t).reduce((a,b)=>!a?b:(/[\u30a0-\u30ff]$/.test(a)&&/^[\u3400-\u9fff]/.test(b)?a+b:a+" "+b),"");   /* ver.1.6：「…マネージャー」「課長」はつなげる */ conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
   /* 5) 社名が見つからない時：一番上の、大きめの字の残りの行 */
   if(!card.company){ const c=R.find(r=>!r.used&&r.left&&!/^[A-Za-z0-9\s.,\-]+$/.test(r.left)&&[...r.left].length>=2); if(c){ card.company=c.left; conf.company=0; c.used=1; } }
   /* 6) 残りはメモ（ローマ字の社名・キャッチコピーなど） */
-  for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2) memo.push(t); }
+  for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2&&!MEMO_JUNK(t)) memo.push(t); }
   card.memo=memo.join("\n");
   const warn=["company","name","title","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
   for(const k of ["company","name"]) if(!card[k]) warn.push(k);
