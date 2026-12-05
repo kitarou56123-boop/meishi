@@ -153,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.25（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.26（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -748,10 +748,14 @@ async function splitName(s){
   try{ const t=await tokenize(s); const i=t.findIndex(x=>x.q==="名"); if(i>0&&t.slice(0,i).every(x=>x.q==="姓"||x.p==="人名")) return t.slice(0,i).map(x=>x.s).join("")+" "+t.slice(i).map(x=>x.s).join(""); }catch(e){}
   return s;
 }
+const NAME_TAIL={"介":"スケ","助":"スケ","輔":"スケ","佑":"スケ","亮":"スケ","祐":"スケ","斗":"ト","人":"ト","登":"ト","也":"ヤ","哉":"ヤ","弥":"ヤ","郎":"ロウ","朗":"ロウ","太":"タ","汰":"タ","平":"ヘイ","兵":"ヘイ","吉":"キチ","夫":"オ","雄":"オ","男":"オ","生":"オ","彦":"ヒコ","蔵":"ゾウ","造":"ゾウ","三":"ゾウ","治":"ジ","司":"ジ","次":"ジ","二":"ジ","樹":"キ","紀":"キ","希":"キ","喜":"キ","子":"コ","美":"ミ","実":"ミ","恵":"エ","江":"エ","絵":"エ","代":"ヨ","世":"ヨ","香":"カ","佳":"カ","華":"カ","奈":"ナ","菜":"ナ","那":"ナ","乃":"ノ","野":"ノ","里":"リ","梨":"リ","莉":"リ","衣":"イ","穂":"ホ","帆":"ホ","葉":"ハ","羽":"ハ","枝":"エ","恵":"エ","慧":"エ","馬":"マ","真":"マ","磨":"マ","麻":"マ","矢":"ヤ","輝":"キ","起":"キ","貴":"キ","基":"キ","規":"キ","之":"ユキ","行":"ユキ","幸":"ユキ","典":"ノリ","則":"ノリ","憲":"ノリ","範":"ノリ","正":"マサ","昭":"アキ","明":"アキ","晃":"アキ","秀":"ヒデ","英":"ヒデ","宏":"ヒロ","弘":"ヒロ","博":"ヒロ","浩":"ヒロ","裕":"ヒロ","洋":"ヒロ","寛":"ヒロ","広":"ヒロ","和":"カズ","一":"イチ","市":"イチ","作":"サク","策":"サク","吾":"ゴ","悟":"ゴ","護":"ゴ","伍":"ゴ","午":"ゴ","冴":"サエ","将":"マサ","昌":"マサ","雅":"マサ"};
 async function yomiOf(s){
   const parts=String(s||"").trim().split(/\s+/).filter(Boolean); const out=[];
   for(const p of parts){ if(!/[\u3400-\u9fff\u30a0-\u30ff]/.test(p)){ out.push(/^[\u3040-\u309f]+$/.test(p)?p:""); continue; }
-    const t=await tokenize(p); if(!t.length||t.some(x=>!x.r||x.r==="*")) { out.push(""); continue; } out.push(kata2hira(t.map(x=>x.r).join(""))); }
+    const t=await tokenize(p); if(!t.length||t.some(x=>!x.r||x.r==="*")) { out.push(""); continue; }
+    // ver.1.26：名前の終わりの字は名前の読み（暢介 の 介 は「かい」でなく「すけ」）
+    if(t.length>=2){ const L=t[t.length-1]; if([...L.s].length===1&&NAME_TAIL[L.s]&&L.q!=="名") L.r=NAME_TAIL[L.s]; }
+    out.push(kata2hira(t.map(x=>x.r).join(""))); }
   return out.every(Boolean)?out.join(" "):"";
 }
 /* ver.1.23：名前を手で直したら（「城 戸暢介」→「城戸 暢介」）、よみも作り直す（よみを自分で打った時はそのまま） */
@@ -1090,8 +1094,8 @@ async function readCard(img,auto){
    株式会社・病院などは社名、部長・課長などは役職。残りの中で一番大きな字の行が名前。 */
 const PHONE_RE=/(?:\+81[\s\-]?)?\(?0\d{1,4}\)?[\s\-]{0,2}\d{1,4}[\s\-]{0,2}\d{3,4}/g;
 const PREF="北海道|青森県|岩手県|宮城県|秋田県|山形県|福島県|茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|静岡県|愛知県|三重県|滋賀県|京都府|大阪府|兵庫県|奈良県|和歌山県|鳥取県|島根県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福岡県|佐賀県|長崎県|熊本県|大分県|宮崎県|鹿児島県|沖縄県";
-const CO_RE=/介護老人保健施設|介護老人福祉施設|特別養護老人ホーム|養護老人ホーム|有料老人ホーム|老人保健施設|老健|グループホーム|ナーシングホーム|ケアハウス|デイサービス|デイケア|訪問看護ステーション|訪問介護|居宅介護支援|地域包括支援センター|リハビリテーションセンター|福祉センター|保健所|株式会社|有限会社|合同会社|合資会社|\(株\)|\(有\)|㈱|㈲|医療法人|社会医療法人|社会福祉法人|学校法人|宗教法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人|独立行政法人|国立研究開発法人|地方独立行政法人|特定非営利活動法人|NPO法人|協同組合|生活協同組合|農業協同組合|漁業協同組合|信用金庫|信用組合|銀行|証券|保険|病院|医療センター|クリニック|医院|診療所|歯科|薬局|大学|学校|専門学校|研究所|事務所|協会|組合|商会|商店|工業|製作所|産業|建設|工務店|ホールディングス|グループ|市役所|町役場|村役場|県庁|府庁|都庁|役所|Co\.,?\s?Ltd|Inc\.?|Corp\.?|Corporation|Company|LLC|K\.K\./i;
-const TITLE_RE=/課長補佐|部長補佐|課長代理|部長代理|支店長代理|代表取締役|取締役|執行役員|代表理事|理事長|副理事長|理事|監事|会長|副会長|社長|副社長|専務|常務|本部長|事業部長|副部長|部長|次長|課長|係長|主任|主査|主幹|参事|室長|所長|支店長|支社長|店長|工場長|院長|副院長|事務長|看護部長|看護師長|師長|主任看護師|センター長|局長|顧問|相談役|社員|営業|総務|経理|人事|庶務|技能士|技能者|施工管理技士|技士|査定士|コーディネーター|マネージャー|マネジャー|ディレクター|リーダー|チーフ|プロデューサー|コンサルタント|アドバイザー|スペシャリスト|エンジニア|担当|医師|歯科医師|看護師|薬剤師|理学療法士|作業療法士|言語聴覚士|義肢装具士|社会福祉士|介護福祉士|ケアマネジャー|介護支援専門員|管理栄養士|技師|教授|准教授|講師|助教|教諭|校長|教頭|弁護士|税理士|司法書士|行政書士|社会保険労務士|公認会計士|一級建築士|代表|President|CEO|COO|CFO|CTO|Director|Manager|Chief|Officer|Engineer|Sales/i;
+const CO_RE=/医師会|歯科医師会|薬剤師会|看護協会|商工会議所|商工会|社会福祉協議会|振興会|連合会|事業団|公社|機構|財団|社団|福祉会|会計事務所|法律事務所|税理士法人|司法書士法人|行政書士事務所|社会保険労務士事務所|設計事務所|訪問看護|ケアプラン|ヘルパーステーション|介護センター|ケアセンター|リハビリセンター|メディカルセンター|整骨院|接骨院|鍼灸院|治療院|保育園|幼稚園|こども園|小学校|中学校|高等学校|高校|短期大学|大学院|看護学校|専修学校|自治体|教育委員会|警察署|消防署|消防局|郵便局|農協|漁協|JA|ホテル|旅館|レストラン|株式會社|介護老人保健施設|介護老人福祉施設|特別養護老人ホーム|養護老人ホーム|有料老人ホーム|老人保健施設|老健|グループホーム|ナーシングホーム|ケアハウス|デイサービス|デイケア|訪問看護ステーション|訪問介護|居宅介護支援|地域包括支援センター|リハビリテーションセンター|福祉センター|保健所|株式会社|有限会社|合同会社|合資会社|\(株\)|\(有\)|㈱|㈲|医療法人|社会医療法人|社会福祉法人|学校法人|宗教法人|一般社団法人|公益社団法人|一般財団法人|公益財団法人|独立行政法人|国立研究開発法人|地方独立行政法人|特定非営利活動法人|NPO法人|協同組合|生活協同組合|農業協同組合|漁業協同組合|信用金庫|信用組合|銀行|証券|保険|病院|医療センター|クリニック|医院|診療所|歯科|薬局|大学|学校|専門学校|研究所|事務所|協会|組合|商会|商店|工業|製作所|産業|建設|工務店|ホールディングス|グループ|市役所|町役場|村役場|県庁|府庁|都庁|役所|Co\.,?\s?Ltd|Inc\.?|Corp\.?|Corporation|Company|LLC|K\.K\./i;
+const TITLE_RE=/課長補佐|部長補佐|課長代理|部長代理|支店長代理|代表取締役|取締役|執行役員|代表理事|理事長|副理事長|理事|監事|会長|副会長|社長|副社長|専務|常務|本部長|事業部長|副部長|部長|次長|課長|係長|主任|主査|主幹|参事|室長|所長|支店長|支社長|店長|工場長|院長|副院長|事務長|看護部長|看護師長|師長|主任看護師|センター長|局長|顧問|相談役|社員|営業|総務|経理|人事|庶務|技能士|技能者|施工管理技士|技士|査定士|コーディネーター|マネージャー|マネジャー|ディレクター|リーダー|チーフ|プロデューサー|コンサルタント|アドバイザー|スペシャリスト|エンジニア|担当|医師|歯科医師|看護師|薬剤師|理学療法士|作業療法士|言語聴覚士|義肢装具士|社会福祉士|介護福祉士|ケアマネジャー|介護支援専門員|管理栄養士|技師|教授|准教授|講師|助教|教諭|校長|教頭|弁護士|税理士|司法書士|行政書士|社会保険労務士|公認会計士|一級建築士|施設長|副施設長|管理者|事務局長|事務局次長|部門長|科長|技師長|副技師長|主任技師|副主任|統括|園長|館長|署長|主事|主任主事|技術士|研究員|主任研究員|調査役|審査役|代理|相談員|生活相談員|支援相談員|支援員|介護職員|介護主任|看護主任|薬局長|栄養士|臨床検査技師|診療放射線技師|臨床工学技士|視能訓練士|歯科衛生士|歯科技工士|保健師|助産師|准看護師|精神保健福祉士|公認心理師|臨床心理士|柔道整復師|鍼灸師|獣医師|医療ソーシャルワーカー|ソーシャルワーカー|ケアマネージャー|主任介護支援専門員|福祉用具専門相談員|福祉住環境コーディネーター|宅地建物取引士|ファイナンシャルプランナー|渉外|営業担当|課員|係員|班長|職長|主任者|責任者|代表社員|オーナー|店主|院長代理|医長|部長代理|技術部長|事業所長|営業所長|出張所長|支部長|会計|書記|委員長|副委員長|議員|市長|町長|村長|知事|社会福祉主事|保育士|教員|准教授|代表|President|CEO|COO|CFO|CTO|Director|Manager|Chief|Officer|Engineer|Sales/i;
 const TITLE_WORDS=TITLE_RE.source.split("|").filter(x=>/^[\u3400-\u9fff\u30a0-\u30ff]+$/.test(x)).sort((x,y)=>y.length-x.length);
 const TITLE_HEAD=new RegExp("^(?:"+TITLE_WORDS.join("|")+")"), TITLE_TAIL=new RegExp("(?:"+TITLE_WORDS.join("|")+")$");
 const DEPT_RE=/(本部|事業部|営業部|[^\s]{1,8}部|[^\s]{1,8}課|[^\s]{1,8}室|[^\s]{1,8}係|[^\s]{1,6}グループ|[^\s]{1,8}支店|[^\s]{1,8}支社|[^\s]{1,8}営業所|[^\s]{1,8}センター|[^\s]{1,6}科|[^\s]{1,6}病棟)$/;
@@ -1099,7 +1103,8 @@ const fmtPhone=s=>{ let d=String(s).normalize("NFKC").replace(/^\+81[\s\-]?/,"0"
 const pdigits=s=>String(s).normalize("NFKC").replace(/^\+81/,"0").replace(/\D/g,"");
 function findEmail(t){
   // 読み取りで @ や . のまわりに空白が入ることがあるので詰めて探す
-  const s=t.normalize("NFKC").replace(/\s*@\s*/g,"@").replace(/(@[^\s]*?)\s*\.\s*/g,"$1.").replace(/[，,]/g,".");
+  let s=t.normalize("NFKC").replace(/\s*[@＠]\s*/g,"@").replace(/[，,]/g,".");
+  for(let k=0;k<6;k++){ const n=s.replace(/(@[A-Za-z0-9.\-]*?)(?:\s+\.\s*|\.\s+)(?=[A-Za-z0-9])/,"$1."); if(n===s) break; s=n; }   // ver.1.26：「sample .co. jp」の空白を詰める
   const m=s.match(/[A-Za-z0-9][A-Za-z0-9._%+\-]*@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}/);
   return m?m[0].replace(/\.$/,""):"";
 }
@@ -1196,6 +1201,10 @@ const TEL_KEYS=["tel","mobile","fax"];
 const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5","六":"6","七":"7","八":"8","九":"9"};
 function normLine(t){
   return String(t).normalize("NFKC").replace(/攜/g,"携")
+    .replace(/(^|[^A-Za-z])[EＥ]\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])F\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])T\s?E\s?[LI1l|](?![A-Za-z])/g,"$1TEL").replace(/電詰|電語|雷話|電誥/g,"電話").replace(/携滞|携待|搗帯/g,"携帯")   // ver.1.26：印の読み違い
+    .replace(/\+\s?81[\s\-]?(?:\(\s*0\s*\)\s?)?\(?0?(\d)/g,"0$1")   // ver.1.26：+81-95-… → 095-…
+    .replace(/(?<=\d)[lI|丨](?=[\d\-])|(?<=[\d\-])[lI|丨](?=\d)/g,"1")   // ver.1.26：数字の間の l・I は 1
+    .replace(/(?<=\d|\d-)[OoＯ](?=[\d\-OoＯ]|\s|$)|(?<=^|\s|[(:：.\-])[OoＯ](?=\d)/g,"0")   // ver.1.26：数字の間の O は 0
     .replace(/[OoＯ](?=[〇零一二三四五六七八九])/g,"〇").replace(/([〇零一二三四五六七八九])[OoＯ]/g,"$1〇")   // ver.1.25：「(O九五)」の O は 〇
     .replace(/(^|\s)[亍于干丁T〒テ]\s?([〇零一二三四五六七八九]{3})\s?[ー一\-−‐―—]?\s?([〇零一二三四五六七八九]{4})(?![〇零一二三四五六七八九])/g,(m0,a,x,y)=>a+"〒"+[...x+y].map(c=>KNUM[c]).join("").replace(/^(\d{3})/,"$1-")+" ")   // ver.1.21：〒八五〇ー〇〇三三（縦書きの漢数字の郵便番号）
     .replace(/[(（]?[〇零0-9一二三四五六七八九][〇零OoＯ0-9一二三四五六七八九()（）\-ー―—−‐–|丨\s]{8,}[〇零0-9一二三四五六七八九]/g,m0=>{ const n=(m0.match(/[〇零OoＯ0-9一二三四五六七八九]/g)||[]).length; return n>=9&&n<=16?telRun(m0):m0; })   // ver.1.21
@@ -1204,7 +1213,7 @@ function normLine(t){
     .replace(/(^|\s)[亍于干丁T〒]\s?(?=\d{3}\s?-?\s?\d{4}(?!\d))/g,"$1〒")   // 〒 を 亍・于 と読み違えた時
     .replace(/([0-9])[ー一−‐―–—~〜](?=[0-9])/g,"$1-")      // 数字の間の長音・ダッシュはハイフン
     .replace(/([0-9])\s*[ー一−‐―–—]\s*(?=[0-9])/g,"$1-")
-    .replace(/(^|[^\d.])(0\d{1,4})\s*[.・･·,]\s*(\d{1,4})\s*[.・･·,]\s*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.3：095.839.8002 のような点の区切り
+    .replace(/(^|[^\d.]|(?<=[A-Za-z:：])\.)(0\d{1,4})\s*[.・･·,]\s*(\d{1,4})\s*[.・･·,]\s*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.3：095.839.8002 のような点の区切り
     .replace(/(^|[^\d])\(?(0\d{1,4})\s*\)?[\s\-]*\(\s*(\d{1,4})\s*\)[\s\-]*(\d{3,4})(?!\d)/g,"$1$2-$3-$4")   // ver.1.4：095(839)8002 のようなかっこの区切り
     .replace(/[（]/g,"(").replace(/[）]/g,")").replace(/\s+/g," ").trim();
 }
@@ -1213,10 +1222,17 @@ const MEMO_JUNK=t=>/^[\x20-\x7e]+$/.test(t)&&!/\s/.test(t.trim()) || /anniversar
 function parseCard(rows){
   const card={company:"",name:"",kana:"",title:"",zip:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
   const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
-  const setF=(k,v,p)=>{ if(!v) return; if(!card[k]){ card[k]=v; conf[k]=p; } else if(k==="tel"||k==="mobile"||k==="fax"||k==="email"){ if(!card[k].includes(v)) memo.push(({tel:"電話",mobile:"携帯",fax:"FAX",email:"メール"})[k]+"："+v); } };
+  const FREE=x=>/^0(120|800|570)/.test(pdigits(x));
+  const setF=(k,v,p)=>{ if(!v) return;
+    if(k==="tel"&&card.tel&&FREE(card.tel)&&!FREE(v)){ memo.push("電話："+card.tel); card.tel=v; conf.tel=p; return; }   // ver.1.26：フリーダイヤルより会社の電話を「電話」に
+    if(!card[k]){ card[k]=v; conf[k]=p; } else if(k==="tel"||k==="mobile"||k==="fax"||k==="email"){ if(!card[k].includes(v)) memo.push(({tel:"電話",mobile:"携帯",fax:"FAX",email:"メール"})[k]+"："+v); } };
   /* 1) メール・ホームページ・電話・郵便番号を取り出す */
+  let pendLab="";   // ver.1.26：「TEL」だけの行の次の行の番号は電話
   for(const r of R){
     let t=r.t;
+    const LAB_ONLY=/^(TEL|Tel|tel|電話|FAX|Fax|fax|ファックス|ファクス|携帯|携帯電話|Mobile|MOBILE|mobile|PHS)[\s.:：]*$/;
+    if(LAB_ONLY.test(t)){ pendLab=t.match(LAB_ONLY)[1]; r.left=""; continue; }
+    const pl=pendLab; pendLab="";
     const em=findEmail(t); if(em){ setF("email",em,r.p); t=t.replace(/\s*@\s*/g,"@").split(" ").filter(w=>!w.includes("@")&&!(w.length>1&&em.toLowerCase().includes(w.toLowerCase()))).join(" ").replace(/E-?mail|Ｅメール|メール/ig,""); }
     const um=t.match(/(?:https?:\/\/)?(?:www\.)[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/[^\s]*)?|https?:\/\/[^\s]+/i) || (!em && t.match(/\b[A-Za-z0-9\-]+\.(?:co\.jp|or\.jp|ne\.jp|ac\.jp|go\.jp|lg\.jp|ed\.jp|jp|com|net|org)(?:\/[^\s]*)?\b/i));
     if(um){ setF("url",um[0],r.p); t=t.replace(um[0],"").replace(/URL|HP|Web|ホームページ/ig,""); }
@@ -1230,7 +1246,10 @@ function parseCard(rows){
     while((m=PHONE_RE.exec(t))){ const dg=pdigits(m[0]); if(dg.length<10||dg.length>11) continue; found.push({s:m[0],i:m.index,dg}); }
     for(const f of found){
       const before=t.slice(Math.max(0,f.i-14),f.i);
-      const lab=(before.match(/(FAX|Fax|fax|F|ファックス|ファクス|ＦＡＸ|TEL|Tel|tel|T|電話|代表|直通|携帯|Mobile|MOBILE|mobile|Mob|Cell|CELL|M|PHS)[\s.:：)\]]*$/)||[])[1]||"";
+      let lab=(before.match(/(FAX|Fax|fax|F|ファックス|ファクス|ＦＡＸ|TEL|Tel|tel|T|電話|代表|直通|携帯|Mobile|MOBILE|mobile|Mob|Cell|CELL|M|PHS)[\s.:：)\]]*$/)||[])[1]||"";
+      if(!lab&&pl&&f===found[0]) lab=pl;
+      // ver.1.26：「TEL/FAX 095-…」「TEL・FAX」は電話とFAXの両方
+      if(/(TEL|Tel|tel|電話)\s*[/／・&＆,、]\s*(FAX|Fax|fax|ファックス|ファクス)[\s.:：)\]]*$/.test(before)){ setF("tel",fmtPhone(f.s),r.p); setF("fax",fmtPhone(f.s),r.p); continue; }
       let k=/^(FAX|Fax|fax|F|ファックス|ファクス|ＦＡＸ)$/.test(lab)?"fax":/^(携帯|Mobile|MOBILE|mobile|Mob|Cell|CELL|M|PHS)$/.test(lab)?"mobile":"tel";
       if(/^0[789]0\d{8}$/.test(f.dg) && k!=="fax") k="mobile";
       setF(k,fmtPhone(f.s),r.p);
@@ -1254,6 +1273,9 @@ function parseCard(rows){
     const isA=(/[市区町村郡][^\s]{0,8}[〇一二三四五六七八九十]{2,}/.test(r.left)&&!CO_RE.test(r.left)&&!TITLE_RE.test(r.left)) /* ver.1.20：縦書きの漢数字の番地 */ || (r.zip&&(r.left===""||ADDR_RE.test(r.left)||/[都道府県市区町村]/.test(r.left))) || (new RegExp(PREF).test(r.left)&&/\d|丁目|番/.test(r.left)) || (/[市区町村郡]/.test(r.left)&&/\d|丁目|番地/.test(r.left)&&!CO_RE.test(r.left));
     if(!isA) continue;
     if(card.addr){ if(r.zip||new RegExp(PREF).test(r.left)) { memo.push("住所："+[r.zip,r.left].filter(Boolean).join(" ")); r.used=1; } continue; }
+    // ver.1.26：「株式会社サンプル 長崎市…」のように社名と住所が1行に読めた時は、社名を別の行に分ける
+    { const tk=r.left.split(" "); let j=0; while(j<tk.length-1&&CO_RE.test(tk[j])&&!new RegExp(PREF).test(tk[j])&&!/[市区町村郡].*\d/.test(tk[j])) j++;
+      if(j>0){ R.push({t:tk.slice(0,j).join(" "),left:tk.slice(0,j).join(" "),sz:r.sz,p:r.p}); r.left=tk.slice(j).join(" "); } }
     if(r.zip){ card.zip=r.zip.replace(/^〒/,""); conf.zip=r.p; }
     let a=[r.left.replace(/^(住所|所在地|本社|本店|支店|工場|営業所|Address)[\s:：]*/,"")].filter(Boolean).join(" ");
     r.used=1; ai=i; let p=r.p;
@@ -1269,7 +1291,7 @@ function parseCard(rows){
     card.addr=a; conf.addr=p;
   }
   /* 3) 社名 */
-  const coScore=r=>{ if(r.used||!r.left||/会員$/.test(r.left)) return -1;   /* ver.1.11：「〇〇組合会員」は社名ではない */ let s=0; const m=r.left.match(CO_RE); if(m) s+=10; if(/株式会社|有限会社|合同会社|法人|㈱|\(株\)|病院|銀行|大学|Co\.|Inc|Corp/i.test(r.left)) s+=5; if(TITLE_RE.test(r.left)&&!m) s-=8; if(/[0-9]{3,}/.test(r.left)) s-=4; return s>0?s+r.sz/1000:-1; };
+  const coScore=r=>{ if(r.used||!r.left||/会員$/.test(r.left)) return -1;   /* ver.1.11：「〇〇組合会員」は社名ではない */ let s=0; const m=r.left.match(CO_RE); if(m) s+=10; if(/株式会社|有限会社|合同会社|法人|㈱|\(株\)|病院|銀行|大学|Co\.|Inc|Corp/i.test(r.left)) s+=5; if(!m&&/[^\s]{2,}(不動産|交通|運輸|物流|新聞社|放送|出版|印刷|電気|電機|電力|ガス|水道|鉄工所|造船|重工|商事|物産|通商|興業|開発|技研|工房|製作所|製薬|薬品|医療器|医科器械|義肢|装具|義肢装具|メディカル|ファーマシー|調剤薬局)$/.test(r.left)&&!TITLE_RE.test(r.left)&&!DEPT_RE.test(r.left)) s+=10;   /* ver.1.26：「〇〇義肢」「〇〇開発」などの社名（部署の「開発部」は入れない） */ if(/^[^\s]{2,}(整形外科|脳神経外科|形成外科|外科|心療内科|内科|小児科|眼科|皮膚科|耳鼻咽喉科|耳鼻科|泌尿器科|産婦人科|婦人科|精神科|神経科|リハビリテーション科|歯科|矯正歯科)(医院|クリニック)?$/.test(r.left)&&!/^(第|総合)/.test(r.left)) s+=12;   /* ver.1.26：たなか整形外科 */ if(TITLE_RE.test(r.left)&&!m) s-=8; if(/[0-9]{3,}/.test(r.left)) s-=4; return s>0?s+r.sz/1000:-1; };
   let ci=-1, cs=0; R.forEach((r,i)=>{ const s=coScore(r); if(s>cs){ cs=s; ci=i; } });
   if(ci>=0){ const r=R[ci]; let t=r.left; r.used=1;
     // 「株式会社」だけが別の行に分かれた時は、となりの行とつなぐ
@@ -1291,6 +1313,8 @@ function parseCard(rows){
     toks=toks.reduce((a,w)=>{ const L=a[a.length-1]; if(L&&/^[\u3400-\u9fff]$/.test(w)&&/^[\u3400-\u9fff]$/.test(L.slice(-1))&&L._one){ const x=new String(L+w); x._one=1; a[a.length-1]=x; } else { const x=new String(w); x._one=/^[\u3400-\u9fff]$/.test(w); a.push(x); } return a; },[]).map(String);
     // ver.1.8：「津蔵裕一 30」「つぐら ひろかず th」のように、となりの飾り（30th など）がくっついた時は外す
     if(toks.some(w=>/[\u3040-\u30ff\u3400-\u9fff]/.test(w))) toks=toks.filter(w=>!/^(\d{1,4}|[a-z]{1,3}|\d{1,3}(st|nd|rd|th)|[A-Za-z]+)$/.test(w));   // ver.1.10：「2025 古場雅人」の年や、となりのロゴの英語も外す   // ver.1.5：汚れを読んだ1字（6 など）は外す
+    // ver.1.26：番号のような字（数字・漢数字が6字以上）は役職・名前に入れずメモへ
+    toks=toks.filter(w=>{ if([...w].filter(c=>/[0-9〇零二三四五六七八九]/.test(c)).length>=6){ memo.push(w); return false; } return true; });
     for(let w of toks){
       // 「代表取締役田中誠」のように役職と名前がくっついている時は、前後の役職を切り離す
       if(/^[\u3400-\u9fff\u3040-\u30ff々ヶ]+$/.test(w)){ let pre="",suf="",m;
@@ -1302,7 +1326,7 @@ function parseCard(rows){
       else nm.push(w);
     }
     const nmS=nm.join(" ");
-    const jpName=/^[\u3400-\u9fff\u3040-\u309f\u30a0-\u30ff々〆ヶ\s]+$/.test(nmS) && [...nmS.replace(/\s/g,"")].length>=2 && [...nmS.replace(/\s/g,"")].length<=8;
+    const jpName=/^[\u3400-\u9fff\u3040-\u309f\u30a0-\u30ff々〆ヶ\s]+$/.test(nmS) && [...nmS.replace(/\s/g,"")].length>=2 && ([...nmS.replace(/\s/g,"")].length<=8 || /^[\u30a0-\u30ff\s]+$/.test(nmS)&&[...nmS.replace(/\s/g,"")].length<=14);   // ver.1.26：カタカナの外国の名前は長くてもよい
     const enName=/^[A-Z][a-zA-Z.\-']+(\s[A-Z][a-zA-Z.\-']+){1,2}$/.test(nmS);
     // ver.1.6：役職の行に付いたローマ字（SHILAC のような会社のロゴ）は役職の邪魔をしない。ロゴは捨てる
     if(tl.length && nm.length && nm.every(w=>/^[A-Za-z0-9&.\-]+$/.test(w))){ const dom=(card.email.split("@")[1]||"")+" "+card.url;
@@ -1325,6 +1349,9 @@ function parseCard(rows){
   if(titleParts.length){ card.title=titleParts.map(x=>x.t).reduce((a,b)=>!a?b:(/[\u30a0-\u30ff]$/.test(a)&&/^[\u3400-\u9fff]/.test(b)?a+b:a+" "+b),"");   /* ver.1.6：「…マネージャー」「課長」はつなげる */ conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
   /* 5) 社名が見つからない時：一番上の、大きめの字の残りの行 */
   if(!card.company){ const c=R.find(r=>!r.used&&r.left&&!/^[A-Za-z0-9\s.,\-]+$/.test(r.left)&&[...r.left].length>=2); if(c){ card.company=c.left; conf.company=0; c.used=1; } }
+  /* ver.1.26：名前が見つからない時は、残りの行で一番大きな字の、漢字・かなの所を名前に（黄色） */
+  if(!card.name){ const c=R.filter(r=>!r.used&&r.left&&!/@|\d{3}/.test(r.left)&&!MEMO_JUNK(r.left)).map(r=>({r,t:r.left.replace(/[^\u3400-\u9fff\u3040-\u30ff々ヶ\s]/g," ").replace(/\s+/g," ").trim()})).filter(x=>{ const n=[...x.t.replace(/\s/g,"")].length; return n>=2&&n<=8&&!CO_RE.test(x.t)&&!TITLE_RE.test(x.t)&&!DEPT_RE.test(x.t); }).sort((a,b)=>b.r.sz-a.r.sz)[0];
+    if(c){ card.name=c.t; conf.name=0; c.r.used=1; } }
   /* 6) 残りはメモ（ローマ字の社名・キャッチコピーなど） */
   for(const r of R){ if(r.used||!r.left) continue; const t=r.left.replace(/[()\[\]「」（）]\s*[)）]?/g," ").replace(/\(?(代表|直通)\)?/g," ").replace(/\s+/g," ").trim(); if(t.replace(/[\s\-.,:;]/g,"").length>=2&&!MEMO_JUNK(t)) memo.push(t); }
   card.memo=memo.join("\n");
