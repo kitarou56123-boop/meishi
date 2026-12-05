@@ -5,14 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>名刺</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#24425e">
+<meta name="theme-color" content="#a86b32">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="名刺">
 <style>
-:root{--bg:#f3f4f2;--surface:#fff;--ink:#1d2329;--sub:#5e6770;--muted:#8b939a;--line:#dde1e3;--accent:#24425e;--accentInk:#fff;--tel:#1f7a4d;--telBg:#e3f3ea;--mail:#1f5fa8;--mailBg:#e4eef9;--warn:#8a5a00;--warnBg:#fff3d6;--warnLine:#e6b54a;--danger:#b3261e}
-@media (prefers-color-scheme:dark){:root{--bg:#15191d;--surface:#1f252b;--ink:#e9edf0;--sub:#a9b2ba;--muted:#7d868e;--line:#323a42;--accent:#8fb4d8;--accentInk:#10202e;--tel:#7fd3a6;--telBg:#1d3a2b;--mail:#8fbdf0;--mailBg:#1d2d44;--warn:#f1c76b;--warnBg:#3a2f15;--warnLine:#8a6a24;--danger:#ff8a80}}
+/* ver.1.5：ベージュ＋キャメル（明るい茶） */
+:root{--bg:#f6efe4;--surface:#fffbf4;--ink:#33261a;--sub:#77624d;--muted:#a08a72;--line:#ead9c0;--accent:#a86b32;--accentInk:#fff;--splash:#a86b32;--tel:#3d6e33;--telBg:#e8efdc;--mail:#3a5f86;--mailBg:#e8ecef;--warn:#8a5a00;--warnBg:#fff3d6;--warnLine:#e6b54a;--danger:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1611;--surface:#262019;--ink:#f1e9de;--sub:#c2b19c;--muted:#8f7f6c;--line:#3a3127;--accent:#d49a5f;--accentInk:#2a1a0c;--splash:#8a5626;--tel:#7fd3a6;--telBg:#1d3a2b;--mail:#8fbdf0;--mailBg:#1d2d44;--warn:#f1c76b;--warnBg:#3a2f15;--warnLine:#8a6a24;--danger:#ff8a80}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.5}
 button,input,textarea{font:inherit;color:inherit}
@@ -92,7 +93,7 @@ table.info a{color:var(--mail)}
 #menu .sheet button:active{background:var(--bg)}
 #menu .sheet small{display:block;color:var(--sub);font-size:.8rem}
 /* ver.1.4：オープニング（控えめに ossan） */
-#splash{position:fixed;inset:0;z-index:100;background:#24425e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .45s}
+#splash{position:fixed;inset:0;z-index:100;background:var(--splash,#24425e);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;transition:opacity .45s}
 #splash.off{opacity:0;pointer-events:none}
 #splash img{width:104px;height:104px;border-radius:22px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 #splash .t{color:#fff;font-size:1.7rem;font-weight:700;letter-spacing:.2em;margin-top:8px}
@@ -131,7 +132,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.4（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.5（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -282,7 +283,7 @@ function openDetail(id,replace){
   setAct($("aMap"),"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent((c.addr||"").replace(/^〒?\s*\d{3}-?\d{4}\s*/,"")),!!(c.addr||"").trim());
   const rows=[["住所",c.addr],["電話",c.tel,"tel:"+digits(c.tel)],["携帯",c.mobile,"tel:"+digits(c.mobile)],["FAX",c.fax],["メール",c.email,"mailto:"+(c.email||"").trim()],["ホームページ",c.url,/^https?:/i.test(c.url||"")?c.url:"https://"+(c.url||"")],["メモ",c.memo]];
   $("dInfo").innerHTML=rows.filter(r=>(r[1]||"").trim()).map(r=>`<tr><td>${r[0]}</td><td>${r[2]?`<a href="${esc(r[2])}"${r[0]==="ホームページ"?' target="_blank" rel="noopener"':""}>${esc(r[1])}</a>`:esc(r[1]).replace(/\n/g,"<br>")}</td></tr>`).join("")
-    +`<tr><td>入れた日</td><td>${new Date(c.created||Date.now()).toLocaleDateString("ja-JP")}</td></tr>`;
+    +`<tr><td>登録日</td><td>${new Date(c.created||Date.now()).toLocaleDateString("ja-JP")}</td></tr>`;
   if(replace) { history.replaceState({v:"vDetail"},""); show("vDetail"); } else show("vDetail",true);
 }
 $("dEdit").onclick=()=>{ if(CUR) openEdit(Object.assign({},CUR),{edit:true}); };
@@ -529,7 +530,7 @@ async function doRestore(file){
 async function doCSV(){
   if(!CARDS.length){ toast("まだ名刺がありません"); return; }
   const cols=FIELDS.map(f=>f[0]), q=s=>`"${String(s??"").replace(/"/g,'""')}"`;
-  const lines=[FIELDS.map(f=>q(f[1])).concat(q("入れた日")).join(",")].concat(CARDS.map(c=>cols.map(k=>q(c[k])).concat(q(new Date(c.created||0).toLocaleDateString("ja-JP"))).join(",")));
+  const lines=[FIELDS.map(f=>q(f[1])).concat(q("登録日")).join(",")].concat(CARDS.map(c=>cols.map(k=>q(c[k])).concat(q(new Date(c.created||0).toLocaleDateString("ja-JP"))).join(",")));
   await giveFile(new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv"}),`名刺一覧_${today()}.csv`,"名刺一覧");
 }
 $("menuBtn").onclick=()=>$("menu").classList.add("on");
@@ -707,40 +708,45 @@ async function pickTallMode(img,boxes){
     sc.v+=(await v5ReadColumn(c)).pa; sc.r90+=(await v5Line(rot90(c,90))).pa; sc.r270+=(await v5Line(rot90(c,270))).pa; }
   return Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
 }
-/* ver.1.4：名刺の紙を見つける。明るさで紙と背景を分け（大津の方法）、字の場所を一番多く含む明るいかたまりの外枠を名刺とする */
+/* ver.1.5：名刺のふちを見つける。字のある所から外へ向かって、明るさがそろって変わる「まっすぐな線」を探す。
+   床の木目は線の向きや明るさの変わり方がばらばらなので選ばれにくい。名刺が斜めなら、ふちの線の傾きから角度も出す */
 function findCard(cv,items){
   if(!items.length) return null;
-  const k=Math.min(1,320/Math.max(cv.width,cv.height)), w=Math.max(1,Math.round(cv.width*k)), h=Math.max(1,Math.round(cv.height*k));
-  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(cv,0,0,w,h);
-  const d=g.getImageData(0,0,w,h).data, n=w*h, gray=new Uint8Array(n), hist=new Array(256).fill(0);
-  for(let i=0;i<n;i++){ const v=(d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114)|0; gray[i]=v; hist[v]++; }
-  let sum=0; for(let i=0;i<256;i++) sum+=i*hist[i];
-  let sB=0,wB=0,best=0,th=128; for(let i=0;i<256;i++){ wB+=hist[i]; if(!wB) continue; const wF=n-wB; if(!wF) break; sB+=i*hist[i]; const mB=sB/wB, mF=(sum-sB)/wF, v=wB*wF*(mB-mF)*(mB-mF); if(v>best){ best=v; th=i; } }
-  // 明るい所（紙）。字は暗いので、近くの字の穴は少し広げてうめる
-  const on=new Uint8Array(n); for(let i=0;i<n;i++) on[i]=gray[i]>th?1:0;
-  const lab=new Int32Array(n).fill(-1), comps=[];
-  for(let i=0;i<n;i++){ if(!on[i]||lab[i]>=0) continue; const id=comps.length, st=[i]; lab[i]=id; let x0=w,y0=h,x1=0,y1=0,a=0;
-    while(st.length){ const q=st.pop(), qx=q%w, qy=(q-qx)/w; a++; if(qx<x0)x0=qx; if(qx>x1)x1=qx; if(qy<y0)y0=qy; if(qy>y1)y1=qy;
-      for(const r of [q-1,q+1,q-w,q+w]){ if(r<0||r>=n||!on[r]||lab[r]>=0) continue; if((r===q-1&&qx===0)||(r===q+1&&qx===w-1)) continue; lab[r]=id; st.push(r); } }
-    comps.push({x0,y0,x1,y1,a}); }
-  // 字の場所の真ん中が、どのかたまりの外枠に入っているかを数える
-  let bi=-1,bs=0;
-  comps.forEach((cp,i)=>{ if(cp.a<n*0.08) return; let inside=0; for(const it of items){ const mx=(it.x0+it.x1)/2*k, my=(it.y0+it.y1)/2*k; if(mx>=cp.x0&&mx<=cp.x1&&my>=cp.y0&&my<=cp.y1) inside++; }
-    const sc=inside/items.length; if(sc>bs+1e-9||(Math.abs(sc-bs)<1e-9&&bi>=0&&cp.a>comps[bi].a)){ bs=sc; bi=i; } });
-  if(bi<0||bs<0.8) return null;
-  const cp=comps[bi], bw=(cp.x1-cp.x0+1)/k, bh=(cp.y1-cp.y0+1)/k;
-  if(bw*bh>cv.width*cv.height*0.97) return null;              // 画面全体が明るい（背景も白い）時は、字の場所で切る
-  /* ver.1.4：名刺の傾きを調べる。紙のふちの点を少しずつ回して、囲む四角が一番小さくなる角度が名刺の傾き */
+  const k=Math.min(1,400/Math.max(cv.width,cv.height)), w=Math.max(8,Math.round(cv.width*k)), h=Math.max(8,Math.round(cv.height*k));
+  const grayOf=(src,deg)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true});
+    g.fillStyle="#808080"; g.fillRect(0,0,w,h); if(deg){ g.translate(w/2,h/2); g.rotate(-deg*Math.PI/180); g.translate(-w/2,-h/2); } g.drawImage(src,0,0,w,h);
+    const d=g.getImageData(0,0,w,h).data, G=new Float32Array(w*h); for(let i=0;i<w*h;i++) G[i]=d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114; return G; };
+  let T={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9}; for(const it of items){ T.x0=Math.min(T.x0,it.x0*k); T.y0=Math.min(T.y0,it.y0*k); T.x1=Math.max(T.x1,it.x1*k); T.y1=Math.max(T.y1,it.y1*k); }
+  const G0=grayOf(cv,0), at=(G,x,y)=>{ x=Math.round(x); y=Math.round(y); if(x<0||y<0||x>=w||y>=h) return NaN; return G[y*w+x]; };
+  /* 1本の線の「ふちらしさ」：線の内側（字の側）と外側の明るさの差の平均（ばらばらなら打ち消し合って小さくなる） */
+  const score=(G,side,a,dd,T)=>{ const t=Math.tan(a*Math.PI/180), cx=(T.x0+T.x1)/2, cy=(T.y0+T.y1)/2; let s=0,n=0;
+    if(side<2){ const sg=side===0?1:-1; for(let x=T.x0;x<=T.x1;x+=1){ const y=dd+(x-cx)*t, a1=at(G,x,y+2*sg), b1=at(G,x,y-2*sg); if(a1===a1&&b1===b1){ s+=a1-b1; n++; } } }
+    else { const sg=side===2?1:-1; for(let y=T.y0;y<=T.y1;y+=1){ const x=dd-(y-cy)*t, a1=at(G,x+2*sg,y), b1=at(G,x-2*sg,y); if(a1===a1&&b1===b1){ s+=a1-b1; n++; } } }
+    return n>(side<2?T.x1-T.x0:T.y1-T.y0)*0.6?Math.abs(s/n):0; };
+  // 上・下・左・右（0:上 1:下 2:左 3:右）。字から外へ向かって探す
+  const range=(side,T)=>side===0?[T.y0-4,2,-1]:side===1?[T.y1+4,h-3,1]:side===2?[T.x0-4,2,-1]:[T.x1+4,w-3,1];
+  const angs=[]; for(let a=-8;a<=8;a+=0.5) angs.push(a);
+  const found=[];
+  for(let side=0;side<4;side++){ const [st,en,dir]=range(side,T); let best={v:0,a:0};
+    for(const a of angs) for(let d=st;dir<0?d>=en:d<=en;d+=dir){ const v=score(G0,side,a,d,T); if(v>best.v) best={v,a}; }
+    if(best.v>=10) found.push(best); }
+  if(!found.length) return null;
+  let sw=0,sa=0; for(const f of found){ sw+=f.v; sa+=f.v*f.a; } const ang=Math.abs(sa/sw)<0.75?0:Math.round(sa/sw*2)/2;
+  // 角度をまっすぐに直した絵で、もう一度ふちの場所を決める（字に一番近い、はっきりした線）
+  const G=ang?grayOf(cv,ang):G0, t=-ang*Math.PI/180, cs=Math.cos(t), sn=Math.sin(t);
+  const rp=(x,y)=>{ const dx=x-w/2, dy=y-h/2; return [dx*cs-dy*sn+w/2, dx*sn+dy*cs+h/2]; };
+  const cps=[rp(T.x0,T.y0),rp(T.x1,T.y0),rp(T.x0,T.y1),rp(T.x1,T.y1)];
+  const R={x0:Math.min(...cps.map(p=>p[0])),x1:Math.max(...cps.map(p=>p[0])),y0:Math.min(...cps.map(p=>p[1])),y1:Math.max(...cps.map(p=>p[1]))};
   const edge=[];
-  for(let y=cp.y0;y<=cp.y1;y++) for(let x=cp.x0;x<=cp.x1;x++){ const i=y*w+x; if(lab[i]!==bi) continue;
-    if(x===0||y===0||x===w-1||y===h-1||lab[i-1]!==bi||lab[i+1]!==bi||lab[i-w]!==bi||lab[i+w]!==bi) edge.push(x,y); }
-  const cx=w/2, cy=h/2; let ba=0, bA=1e18, bb=null;
-  for(let deg=-15;deg<=15;deg+=0.5){ const t=-deg*Math.PI/180, cs=Math.cos(t), sn=Math.sin(t); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-    for(let i=0;i<edge.length;i+=2){ const dx=edge[i]-cx, dy=edge[i+1]-cy, u=dx*cs-dy*sn+cx, v=dx*sn+dy*cs+cy; if(u<x0)x0=u; if(u>x1)x1=u; if(v<y0)y0=v; if(v>y1)y1=v; }
-    const A=(x1-x0)*(y1-y0); if(A<bA-1e-6){ bA=A; ba=deg; bb={x0,y0,x1,y1}; } }
-  // ふちの床がわずかに残らないように、ほんの少し内側で切る
-  const ins=Math.max(bb.x1-bb.x0,bb.y1-bb.y0)*0.008;
-  return {x0:(bb.x0+ins)/k,y0:(bb.y0+ins)/k,x1:(bb.x1+1-ins)/k,y1:(bb.y1+1-ins)/k,ang:ba};
+  for(let side=0;side<4;side++){ const [st,en,dir]=range(side,R); const vals=[]; let mx=0;
+    for(let d=st;dir<0?d>=en:d<=en;d+=dir){ const v=score(G,side,0,d,R); vals.push([d,v]); if(v>mx) mx=v; }
+    let pick=null; if(mx>=10){ for(let i=0;i<vals.length;i++){ const [d,v]=vals[i]; if(v>=Math.max(10,mx*0.5)){ let j=i; while(j+1<vals.length&&vals[j+1][1]>v) j++; pick=vals[j][0]; break; } } }
+    edge.push(pick); }
+  if(edge.every(e=>e===null)) return null;
+  const ins=2.5;   // ふちの床や影がわずかに残らないように、ほんの少し内側で切る
+  const box={x0:(edge[2]!==null?edge[2]+ins:0)/k, y0:(edge[0]!==null?edge[0]+ins:0)/k, x1:(edge[3]!==null?edge[3]-ins:w)/k, y1:(edge[1]!==null?edge[1]-ins:h)/k, ang};
+  if(box.x1-box.x0<10||box.y1-box.y0<10) return null;
+  return box;
 }
 async function readCard(img,auto){
   const boxes=(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
@@ -876,7 +882,7 @@ function parseCard(rows){
   const titleParts=[];
   const nameCands=[];
   for(const r of R){ if(r.used||!r.left) continue;
-    const toks=r.left.split(" ").filter(Boolean), tl=[], nm=[];
+    const toks=r.left.split(" ").filter(w=>w&&!/^[\dA-Za-z.,:;'"`|_\-・]$/.test(w)), tl=[], nm=[];   // ver.1.5：汚れを読んだ1字（6 など）は外す
     for(let w of toks){
       // 「代表取締役田中誠」のように役職と名前がくっついている時は、前後の役職を切り離す
       if(/^[\u3400-\u9fff\u3040-\u30ff々ヶ]+$/.test(w)){ let pre="",suf="",m;
