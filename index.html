@@ -81,6 +81,11 @@ table.info a{color:var(--mail)}
 #tapSheet.on{transform:none}
 #tapSheet .t{font-size:.82rem;color:var(--sub)}#tapSheet .t span{color:#2d6cdf}
 #tapSheet .v{font-size:1.08rem;font-weight:700;margin:4px 0 10px;max-height:4.6em;overflow:auto;word-break:break-all}
+#tsText .ch{display:inline-block;min-width:1.15em;text-align:center;padding:3px 1px;margin:1px;border-radius:5px;background:rgba(45,108,223,.16);cursor:pointer}
+#tsText .ch.off{background:none;color:var(--muted);text-decoration:line-through}
+#tsText .ch.st{background:#2d6cdf;color:#fff}
+#tsText .sp{display:inline-block;width:.5em}
+#tsHint{font-size:.78rem;color:var(--sub);margin:-6px 0 8px}
 #tapSheet .g{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 #tapSheet button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 2px;font-size:.88rem}
 #tapSheet button.hit{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
@@ -148,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.18（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.19（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -188,7 +193,7 @@ table.info a{color:var(--mail)}
   </div>
 </section>
 
-<div id="tapSheet"><div class="t" id="tsHead"></div><div class="v" id="tsText"></div><div class="g" id="tsBtns"></div>
+<div id="tapSheet"><div class="t" id="tsHead"></div><div class="v" id="tsText"></div><div id="tsHint"></div><div class="g" id="tsBtns"></div>
   <div class="r2"><button id="tsClear">選び直す</button><button id="tsX">✕ やめる</button></div></div>
 
 <section id="vHelp" class="view">
@@ -393,11 +398,23 @@ function guessField(t){
   return "memo";
 }
 function selText(){ const L=EDIT.lines; return [...TSEL].sort((a,b)=>a-b).map(i=>L[i].t).join(" ").replace(/\s+/g," ").trim(); }
+/* ver.1.19：選んだ行の中の、一部の字だけを入れる（「課長 理学療法士 城戸暢介」から名前だけ、など）。
+   字をさわると「ここから」、もう一度ほかの字をさわると「ここまで」。その間の字だけが入る */
+let TCH=[], TON=[], TST=null;
+function drawChars(){
+  $("tsText").innerHTML=TCH.map((c,i)=>c===" "?'<span class="sp"></span>':`<span class="ch${TON[i]?"":" off"}${TST===i?" st":""}" data-c="${i}">${esc(c)}</span>`).join("");
+  $("tsHint").textContent=TST!==null?"入れたい所の最後の字をさわってください":"一部だけ入れる時は、最初の字と最後の字をさわります";
+}
+function curText(){ let o=""; TCH.forEach((c,i)=>{ if(c===" "){ o+=" "; return; } if(TON[i]) o+=c; else o+="\u0000"; }); return o.replace(/\u0000+/g," ").replace(/\s+/g," ").trim(); }
+$("tsText").onclick=e=>{ const el=e.target.closest(".ch"); if(!el) return; const i=+el.dataset.c;
+  if(TST===null){ TST=i; TON=TCH.map((c,j)=>j===i); }
+  else { const a=Math.min(TST,i), b=Math.max(TST,i); TON=TCH.map((c,j)=>j>=a&&j<=b); TST=null; }
+  drawChars(); const g=guessField(curText()); $("tsBtns").querySelectorAll("button").forEach(x=>x.classList.toggle("hit",x.dataset.k===g)); };
 function openSheet(){
   if(!TSEL.length){ closeSheet(); return; }
   const t=selText(), g=guessField(t);
   $("tsHead").innerHTML=`選んだ字（${TSEL.length}行）　<span>もう1行さわると足せます</span>`;
-  $("tsText").textContent=t;
+  TCH=[...t]; TON=TCH.map(()=>true); TST=null; drawChars();
   $("tsBtns").innerHTML=FIELDS.map(f=>`<button data-k="${f[0]}" class="${f[0]===g?"hit":""}">${f[1]}</button>`).join("");
   $("tapSheet").classList.add("on");
 }
@@ -415,7 +432,7 @@ function closeSheet(){ $("tapSheet").classList.remove("on"); }
 $("tsClear").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
 $("tsX").onclick=()=>{ TSEL=[]; paintSel(); closeSheet(); };
 $("tsBtns").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b) return; const k=b.dataset.k, el=$("f_"+k); if(!el) return;
-  let v=selText();
+  let v=curText(); if(!v) return;
   if(k==="tel"||k==="mobile"||k==="fax"){ const m=telN(v).match(PHONE_RE); if(m){ const c=m.find(x=>pdigits(x).length>=10)||m[0]; v=fmtPhone(c); } }
   if(k==="email"){ const m=findEmail(v); if(m) v=m; }
   if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
