@@ -153,7 +153,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.26（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.27（2026-12-05）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -222,7 +222,7 @@ table.info a{color:var(--mail)}
   <button data-m="close">閉じる</button>
 </div></div>
 <div id="cam"><video id="camV" playsinline muted autoplay></video><div id="camFrame"><div id="camTop">横書きの名刺は こちらが上 ▶</div></div><div id="camHint"></div><div id="camFlash"></div>
-  <div id="camBar"><button id="camX">✕ やめる</button><button id="camShot" aria-label="撮る"></button><button class="ph" aria-hidden="true" tabindex="-1">　</button></div></div>
+  <div id="camBar"><button id="camX">✕ 中止</button><button id="camShot" aria-label="撮る"></button><button class="ph" aria-hidden="true" tabindex="-1">　</button></div></div>
 <div id="busy"><div class="box"><div class="spin"></div><div id="busyMsg">読み取り中…</div><div id="busySub"></div></div></div>
 <div id="toast"></div>
 
@@ -694,7 +694,7 @@ async function readPhoto(manualRot){
   let r=await readCard(src,!manualRot);
   if(r.rot) ROT=(ROT+r.rot)%360;
   /* ver.1.4：名刺が斜めに写っていたら、まっすぐに直してから読み直す（斜めのままだと行の分け方がずれる） */
-  if(r.crop&&r.crop.ang&&Math.abs(r.crop.ang)>=1.5){ const st=tiltCanvas(r.canvas,r.crop.ang); st.framed=src.framed; const r2=await readCard(st,false); if(r2.rows.length) r=r2; }
+  /* ver.1.27：傾きの直しは readCard の中で、読む前にするようにした（読み直しをなくして速く） */
   const parsed=parseCard(r.rows);
   await fixAddrByZip(parsed.card,parsed.warn);
   const learned=learnFromSaved(parsed.card,parsed.warn);
@@ -852,9 +852,10 @@ function boxMess(bs){
   for(const b of bs){ const w=b.x1-b.x0, h=b.y1-b.y0; if(h>w*1.3) tall++; else if(w>h*1.3) wide++; if(Math.min(w,h)>med*3) blob++; }
   return Math.min(tall,wide)+blob*3;
 }
-async function v5Boxes(img){
+async function v5Boxes(img,quick,pre){
   const ok=b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4;
-  const a=(await v5BoxesAt(img,960)).filter(ok); if(Math.max(img.width,img.height)<=700) return a;
+  const a=pre||(await v5BoxesAt(img,960)).filter(ok); if(Math.max(img.width,img.height)<=700||boxMess(a)===0) return a;   // ver.1.27：960できれいに分かれていれば640は見ない（速く）
+  if(quick&&a.filter(isTall).length>a.length*0.5) return a;   // ver.1.27：横に倒した名刺は、向きを決めるだけなので960だけ（回してから探し直す）   // ver.1.27：960できれいに分かれていれば640は見ない（速く）
   const b=(await v5BoxesAt(img,640)).filter(ok);
   return boxMess(b)<boxMess(a)?b:a;
 }
@@ -1004,15 +1005,24 @@ const avgP=items=>{ let s=0,n=0; for(const x of items){ const L=[...x.t].length;
    大きい字の所をいくつか、縦書きとして・右に回して・左に回して読み比べ、一番自信の高い読み方にする（全部を3回読むより速い） */
 async function pickTallMode(img,boxes){
   const big=boxes.filter(isTall).sort((a,b)=>(b.x1-b.x0)*(b.y1-b.y0)-(a.x1-a.x0)*(a.y1-a.y0)).slice(0,4);
-  const sc={v:0,r90:0,r270:0};
-  for(const b of big){ const c=crop(img,b);
-    sc.v+=(await v5ReadColumn(c)).pa; sc.r90+=(await v5Line(rot90(c,90))).pa; sc.r270+=(await v5Line(rot90(c,270))).pa; }
+  const sc={v:0,r90:0,r270:0}, cs=big.map(b=>crop(img,b));
+  /* ver.1.27：先に右回し・左回しを読み（1回ずつで速い）、縦書きの読み（何回も読むので遅い）は、残りが全部満点でも勝てなくなったらやめる（結果は同じで速い） */
+  for(const c of cs){ sc.r90+=(await v5Line(rot90(c,90))).pa; sc.r270+=(await v5Line(rot90(c,270))).pa; }
+  const top=Math.max(sc.r90,sc.r270);
+  for(let i=0;i<cs.length;i++){ if(sc.v+(cs.length-i)<top){ sc.v=-1; break; } sc.v+=(await v5ReadColumn(cs[i])).pa; }
   return Object.entries(sc).sort((a,b)=>b[1]-a[1])[0][0];
 }
 /* ver.1.5：名刺のふちを見つける。字のある所から外へ向かって、明るさがそろって変わる「まっすぐな線」を探す。
    床の木目は線の向きや明るさの変わり方がばらばらなので選ばれにくい。名刺が斜めなら、ふちの線の傾きから角度も出す */
 function findCard(cv,items){
   if(!items.length) return null;
+  /* ver.1.27：同じ絵・同じ字の範囲なら、前に見つけた結果を使う（読む前に傾きを見た時と同じなら、もう一度探さない） */
+  let mx0=1e9,my0=1e9,mx1=-1e9,my1=-1e9; for(const it of items){ mx0=Math.min(mx0,it.x0); my0=Math.min(my0,it.y0); mx1=Math.max(mx1,it.x1); my1=Math.max(my1,it.y1); }
+  const key=[mx0,my0,mx1,my1].map(Math.round).join(",");
+  if(cv._fc&&cv._fc.key===key) return cv._fc.r&&{...cv._fc.r};
+  const r=findCard0(cv,items); try{ cv._fc={key,r:r&&{...r}}; }catch(e){} return r;
+}
+function findCard0(cv,items){
   const k=Math.min(1,400/Math.max(cv.width,cv.height)), w=Math.max(8,Math.round(cv.width*k)), h=Math.max(8,Math.round(cv.height*k));
   const grayOf=(src,deg)=>{ const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d",{willReadFrequently:true});
     g.fillStyle="#808080"; g.fillRect(0,0,w,h); if(deg){ g.translate(w/2,h/2); g.rotate(-deg*Math.PI/180); g.translate(-w/2,-h/2); } g.drawImage(src,0,0,w,h);
@@ -1049,25 +1059,33 @@ function findCard(cv,items){
   if(box.x1-box.x0<10||box.y1-box.y0<10) return null;
   return box;
 }
+/* ver.1.27：速くする。読む前に、字の場所だけで名刺の傾きを見て、まっすぐにしてから1回だけ読む
+   （前は、全部読んでから傾きに気づいて、もう一度全部読み直していた） */
+async function readAt(cv,vert,bx){
+  bx=bx||(await v5Boxes(cv)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
+  const c=bx.length?findCard(cv,bx):null;
+  if(c&&c.ang&&Math.abs(c.ang)>=1.5){ const st=tiltCanvas(cv,c.ang); st.framed=cv.framed; cv=st; bx=null; }
+  return {canvas:cv,...(await readOnce(cv,vert,bx))};
+}
 async function readCard(img,auto){
-  const boxes=(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
+  const boxes=(await v5Boxes(img,auto)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
   const tall=boxes.filter(isTall).length;
   let best;
   if(auto && boxes.length && tall>boxes.length*0.5){
     const m=await pickTallMode(img,boxes);
-    if(m==="v") best={canvas:img,rot:0,...(await readOnce(img,true,boxes))};
-    else { const d=m==="r90"?90:270, cv=rot90(img,d); best={canvas:cv,rot:d,...(await readOnce(cv,false))};
+    if(m==="v") best={rot:0,...(await readAt(img,true))};   // 縦書きは字の場所を2つの大きさで探し直す（向きを決める時は960だけで見たため）
+    else { const d=m==="r90"?90:270, cv=rot90(img,d); cv.framed=img.framed; best={rot:d,...(await readAt(cv,false))};   // 字の場所は回した絵で探し直す（倒れた字のままの場所はずれやすい）
       /* ver.1.19：横に回して読んだのに漢数字（八三七…）がたくさん出たら、それは縦書きの名刺。縦書きとして読み直す
          （横の字を横に倒して読んでも、読み取りの部品はそれなりに読めてしまい、縦書きと見分けにくいため） */
-      if(kanjiDigits(best.items)>=6) best={canvas:img,rot:0,...(await readOnce(img,true,boxes))}; }
+      if(kanjiDigits(best.items)>=6) best={rot:0,...(await readAt(img,true))}; }
   } else {
-    best={canvas:img,rot:0,...(await readOnce(img,false,boxes))};
-    if(auto && avgP(best.items)<0.75){ const cv=rot90(img,180), r=await readOnce(cv,false);   // さかさま？
-      if(avgP(r.items)>avgP(best.items)+0.03 && r.items.length>=best.items.length*0.6) best={canvas:cv,rot:180,...r}; }
+    best={rot:0,...(await readAt(img,false,boxes))};
+    if(auto && avgP(best.items)<0.75){ const cv=rot90(img,180); cv.framed=img.framed; const r=await readAt(cv,false);   // さかさま？
+      if(avgP(r.items)>avgP(best.items)+0.03 && r.items.length>=best.items.length*0.6) best={rot:180,...r}; }
     /* ver.1.19：縦書きの名刺を横に倒して撮った時（字が横向き）。漢数字がたくさんあれば、立てて縦書きとして読み直し、自信の高いほうにする */
     if(auto && best.rot===0 && kanjiDigits(best.items)>=6){
-      for(const d of [90,270]){ const cv=rot90(img,d), r=await readOnce(cv,true);
-        if(kanjiDigits(r.items)>=4 && avgP(r.items)>=avgP(best.items)-0.05 && (best.rot===0||avgP(r.items)>avgP(best.items))) best={canvas:cv,rot:d,...r}; } }
+      for(const d of [90,270]){ const cv=rot90(img,d); cv.framed=img.framed; const r=await readAt(cv,true);
+        if(kanjiDigits(r.items)>=4 && avgP(r.items)>=avgP(best.items)-0.05 && (best.rot===0||avgP(r.items)>avgP(best.items))) best={rot:d,...r}; } }
   }
   const items=best.items, V=best.vert;
   /* 同じ行（縦書きは同じ列）の字をまとめる。縦書きは右の列から */
