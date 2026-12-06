@@ -104,6 +104,7 @@ table.info a{color:var(--mail)}
 .assign button{border:1px solid var(--accent);color:var(--accent);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:.85rem}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
 #busy.on{display:flex}
+#busyPic,#busyRetake{display:none} #busy.pic #busyPic{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0 4px;box-shadow:0 1px 4px rgba(0,0,0,.25)} #busy.pic #busyRetake{display:inline-flex;margin-top:10px}   /* ver.1.31：読み取り中に、撮った写真と「撮り直す」 */
 #busy .box{background:var(--surface);border-radius:16px;padding:22px 20px;max-width:320px;width:100%;text-align:center}
 .spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -157,7 +158,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.30（2026-12-05）</div>
+  <div class="ver" id="ver">ver.1.31（2026-12-07）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -227,7 +228,7 @@ table.info a{color:var(--mail)}
 </div></div>
 <div id="cam"><video id="camV" playsinline muted autoplay></video><div id="camFrame"><div id="camTop">横書きの名刺は こちらが上 ▶</div></div><div id="camHint"></div><div id="camFlash"></div>
   <div id="camBar"><button id="camX">✕ 中止</button><button id="camShot" aria-label="撮る"></button><button class="ph" aria-hidden="true" tabindex="-1">　</button></div></div>
-<div id="busy"><div class="box"><div class="spin"></div><div id="busyMsg">読み取り中…</div><div id="busySub"></div></div></div>
+<div id="busy"><div class="box"><div class="spin"></div><div id="busyMsg">読み取り中…</div><div id="busySub"></div><canvas id="busyPic"></canvas><button id="busyRetake" class="back btnback" type="button">📷 撮り直す</button></div></div>
 <div id="toast"></div>
 
 <script>
@@ -236,7 +237,7 @@ table.info a{color:var(--mail)}
    読み取りも保存もスマホの中だけ。保存は IndexedDB（文字＋小さな控え画像）。写真そのものは残さない。 */
 const $=id=>document.getElementById(id);
 const toast=m=>{ const t=$("toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("on"),2200); };
-const busy=(on,msg,sub)=>{ $("busy").classList.toggle("on",!!on); if(msg) $("busyMsg").textContent=msg; $("busySub").textContent=sub||""; };
+const busy=(on,msg,sub)=>{ $("busy").classList.toggle("on",!!on); if(!on) $("busy").classList.remove("pic"); if(msg) $("busyMsg").textContent=msg; $("busySub").textContent=sub||""; };
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 
 /* ---------- 保存（IndexedDB） ---------- */
@@ -689,13 +690,18 @@ function learnFromSaved(card,warn){
   if(!card.url&&prev.url) card.url=prev.url;
   return msg;
 }
+let READ_TOK=0;   // ver.1.31：「撮り直す」を押したら、読みかけの結果は捨てる
+$("busyRetake").onclick=()=>{ READ_TOK++; $("busy").classList.remove("pic"); busy(false); openCam(); };
 async function readPhoto(manualRot){
-  busy(true,"読み取り中…","");   // ver.1.6：「はじめての時は…」は出さない
+  const tok=++READ_TOK;
+  busy(true,"読み取り中…","");
+  { const pc=$("busyPic"), k=Math.min(1,560/Math.max(PHOTO.width,PHOTO.height)); pc.width=Math.round(PHOTO.width*k); pc.height=Math.round(PHOTO.height*k); pc.getContext("2d").drawImage(PHOTO,0,0,pc.width,pc.height); $("busy").classList.add("pic"); }   /* ver.1.31：撮った写真を見せ、ピンぼけなら「撮り直す」 */   // ver.1.6：「はじめての時は…」は出さない
   // ver.1.11：画面に「読み取り中…」が描かれるのを待ってから読む（部品が取り込み済みだと、描く前に重い読み取りが始まって出なかった）
   await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(ok,30))));
   await loadV5Det(); loadZip().catch(()=>{});   // 郵便番号の表も読み込んでおく
   const src=ROT?toCanvas(PHOTO,2400,ROT):PHOTO; src.framed=PHOTO.framed;
   let r=await readCard(src,!manualRot);
+  if(tok!==READ_TOK) return;   // 撮り直しを押された
   if(r.rot) ROT=(ROT+r.rot)%360;
   /* ver.1.4：名刺が斜めに写っていたら、まっすぐに直してから読み直す（斜めのままだと行の分け方がずれる） */
   /* ver.1.27：傾きの直しは readCard の中で、読む前にするようにした（読み直しをなくして速く） */
@@ -704,7 +710,8 @@ async function readPhoto(manualRot){
   const learned=learnFromSaved(parsed.card,parsed.warn);
   const thumb=await makeThumb(r.canvas,r.crop), big=await makeThumb(r.canvas,r.crop,1100);
   const lines=r.rows.map(row=>{ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9; for(const it of row.items){ x0=Math.min(x0,it.x0); y0=Math.min(y0,it.y0); x1=Math.max(x1,it.x1); y1=Math.max(y1,it.y1); } return {t:row.t,b:normBox(r.canvas,r.crop,[x0,y0,x1,y1])}; });
-  busy(false);
+  if(tok!==READ_TOK) return;
+  $("busy").classList.remove("pic"); busy(false);
   const c=Object.assign({},parsed.card,{raw:r.rows.map(x=>x.t).join("\n"),lines,img:thumb.buf,imgType:"image/jpeg"});
   openEdit(c,{warn:parsed.warn,photoURL:URL.createObjectURL(new Blob([big.buf],{type:"image/jpeg"}))},!!manualRot);
   fillKana(false);

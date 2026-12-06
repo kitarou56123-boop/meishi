@@ -1,6 +1,6 @@
 // 名刺：インストールアプリ用（ガリ勉の sw.js を写して名前を変えたもの）
 // アプリ本体は毎回新しい版を確かめる。読み取りの部品（外部）と文字の表（*.bin）は一度取ったら保存して使う
-const CACHE = "meishi-v31";
+const CACHE = "meishi-v32";
 const DATA = "meishi-data";
 const EXT = "gariben-ext";   // 読み取りの部品はガリ勉と同じ物なので、同じ箱を使う（ガリ勉で取り込み済みなら通信しない）
 const EXT_HOSTS = ["huggingface.co", "cdn.jsdelivr.net", "unpkg.com"];
