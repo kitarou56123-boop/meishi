@@ -79,6 +79,16 @@ table.info a{color:var(--mail)}
 .fgrid .warn{background:var(--warnBg);border-color:var(--warnLine)}
 /* ver.1.18：写真の字をさわって入れる */
 .phwrap{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+/* ver.1.36：写真の拡大（指で広げなくてよいように、ボタンで） */
+.phview{position:relative;overflow:hidden;border-radius:8px}
+.phview.zoomed .photo{border-radius:0}
+.zbar{display:flex;gap:8px;align-items:center;margin:8px 0 2px;flex-wrap:wrap}
+.zbar button{font:inherit;font-size:15px;padding:7px 12px;border-radius:10px;border:2px solid #a86b32;background:#fff;color:#7a4a1e;font-weight:600}
+.zbar button.on{background:#a86b32;color:#fff}
+.zbar #zOut,.zbar .zmv{display:none}
+.zbar.zoomed #zOut{display:inline-block}.zbar.zoomed .zmv{display:inline-flex;gap:4px;margin-left:auto}
+.zbar .zmv button{padding:7px 10px;min-width:40px}
+.znote{display:none;margin:4px 0 0;font-size:14px;color:#a86b32;font-weight:600}.znote.on{display:block}
 .phwrap .lb{position:absolute;border:2px solid rgba(168,107,50,.7);background:rgba(168,107,50,.08);border-radius:4px;pointer-events:none;box-sizing:border-box}
 .phwrap .lb.sel{border:3px solid #2d6cdf;background:rgba(45,108,223,.22)}
 .phwrap .lb.part{border:3px solid #e8590c;background:rgba(232,89,12,.28);z-index:2}   /* ver.1.32：枠の中のなぞった所だけ */
@@ -159,7 +169,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.35（2026-12-08）</div>
+  <div class="ver" id="ver">ver.1.36（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -187,7 +197,9 @@ table.info a{color:var(--mail)}
 <section id="vEdit" class="view">
   <button class="back btnback" data-back><b>‹</b> 保存せずに戻る</button>
   <div class="card">
-    <div class="phwrap" id="ePhWrap"><img id="ePhoto" class="photo" alt="名刺の控え画像" draggable="false"><div id="eBoxes"></div></div>
+    <div class="phview" id="ePhView"><div class="phwrap" id="ePhWrap"><img id="ePhoto" class="photo" alt="名刺の控え画像" draggable="false"><div id="eBoxes"></div></div></div>
+    <div class="zbar" id="eZbar"><button id="zIn">🔍 拡大</button><button id="zOut">元の大きさ</button><span class="zmv"><button data-mv="l">◀</button><button data-mv="u">▲</button><button data-mv="d">▼</button><button data-mv="r">▶</button></span></div>
+    <p class="znote" id="zNote">大きくしたい所を写真の上でさわってください</p>
     <p class="note" id="eNote">読み取りました。違うところを直して保存してください。黄色は自信のない所です。</p>
     <div id="eDup"></div>
     <div class="fgrid" id="eForm"></div>
@@ -361,6 +373,7 @@ function openEdit(c,opt,replace){
   /* ver.1.3：字が多い時だけ枠を広げ、短くしたら自動で狭くする */
   const fit=el=>{ el.style.height="auto"; el.style.height=(el.scrollHeight+2)+"px"; };
   f.querySelectorAll("textarea.grow").forEach(el=>{ el.addEventListener("input",()=>fit(el)); requestAnimationFrame(()=>fit(el)); });
+  zReset();   // ver.1.36
   $("ePhoto").src=EDITOPT.photoURL||thumbURL(c)||""; $("ePhoto").style.display=($("ePhoto").src&&$("ePhoto").getAttribute("src"))?"":"none";
   $("eNote").style.display=EDITOPT.edit&&!(c.lines||[]).length?"none":"";
   $("eNote").textContent=(c.lines||[]).length?"違うところは、写真の字を指でさわって入れる所を選んでください（2行以上は続けてさわるか、指でなぞる）。黄色は自信のない所です。":"読み取りました。違うところを直して保存してください。黄色は自信のない所です。";
@@ -446,9 +459,27 @@ function partSel(i,path){
 let PSEL=null;
 function paintPart(){ let el=$("ePart"); if(!el){ el=document.createElement("div"); el.id="ePart"; el.className="lb part"; $("eBoxes").appendChild(el); }
   if(!PSEL){ el.style.display="none"; return; } const b=PSEL.bx; Object.assign(el.style,{display:"block",left:b[0]*100+"%",top:b[1]*100+"%",width:(b[2]-b[0])*100+"%",height:(b[3]-b[1])*100+"%"}); }
+/* ver.1.36：写真の拡大。「拡大」→ 写真の大きくしたい所をさわる → その所を2.5倍に。もう一度「拡大」でさらに大きく。◀▲▼▶で動かす。「元の大きさ」でもどす */
+let ZM={z:1,cx:.5,cy:.5,pick:false};
+function zApply(){
+  const V=$("ePhView"), W=$("ePhWrap"), img=$("ePhoto"), bar=$("eZbar");
+  if(ZM.z<=1){ V.classList.remove("zoomed"); V.style.height=""; W.style.width=""; V.scrollLeft=V.scrollTop=0; bar.classList.remove("zoomed"); return; }
+  const vw=V.clientWidth, ar=(img.naturalHeight||1)/(img.naturalWidth||1), vh=Math.round(vw*ar);
+  V.classList.add("zoomed"); V.style.height=vh+"px"; W.style.width=(ZM.z*100)+"%"; bar.classList.add("zoomed");
+  const ww=vw*ZM.z, wh=ww*ar; ZM.cx=Math.min(1-vw/ww/2,Math.max(vw/ww/2,ZM.cx)); ZM.cy=Math.min(1-vh/wh/2,Math.max(vh/wh/2,ZM.cy));
+  V.scrollLeft=ZM.cx*ww-vw/2; V.scrollTop=ZM.cy*wh-vh/2;
+}
+function zReset(){ ZM={z:1,cx:.5,cy:.5,pick:false}; $("zIn").classList.remove("on"); $("zNote").classList.remove("on"); zApply(); }
+$("zIn").onclick=()=>{ if(ZM.z>1){ ZM.z=Math.min(5,ZM.z*1.6); zApply(); return; } ZM.pick=!ZM.pick; $("zIn").classList.toggle("on",ZM.pick); $("zNote").classList.toggle("on",ZM.pick); };
+$("zOut").onclick=zReset;
+$("eZbar").querySelector(".zmv").onclick=e=>{ const b=e.target.closest("button[data-mv]"); if(!b) return; const st=0.35/ZM.z, d=b.dataset.mv;
+  if(d==="l") ZM.cx-=st; if(d==="r") ZM.cx+=st; if(d==="u") ZM.cy-=st*1.6; if(d==="d") ZM.cy+=st*1.6; zApply(); };
+addEventListener("resize",()=>{ if(ZM.z>1) zApply(); });
 { let down=null, moved=false, added=new Set(), path=[];
   const W=$("ePhWrap"), np=e=>{ const R=$("ePhoto").getBoundingClientRect(); return [(e.clientX-R.left)/R.width,(e.clientY-R.top)/R.height]; };
-  W.addEventListener("pointerdown",e=>{ if(!((EDIT&&EDIT.lines)||[]).length) return; down={x:e.clientX,y:e.clientY}; moved=false; added=new Set(); path=[np(e)]; try{ W.setPointerCapture(e.pointerId); }catch(_){} });
+  W.addEventListener("pointerdown",e=>{
+    if(ZM.pick){ const p=np(e); ZM.pick=false; $("zIn").classList.remove("on"); $("zNote").classList.remove("on"); ZM.z=2.5; ZM.cx=p[0]; ZM.cy=p[1]; zApply(); down=null; return; }   // ver.1.36：拡大する所
+    if(!((EDIT&&EDIT.lines)||[]).length) return; down={x:e.clientX,y:e.clientY}; moved=false; added=new Set(); path=[np(e)]; try{ W.setPointerCapture(e.pointerId); }catch(_){} });
   W.addEventListener("pointermove",e=>{ if(!down) return; path.push(np(e)); if(!moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<10) return;
     if(!moved){ moved=true; const i0=boxAt({clientX:down.x,clientY:down.y}); if(i0>=0&&!TSEL.includes(i0)){ TSEL.push(i0); added.add(i0); } }
     const i=boxAt(e); if(i>=0&&!TSEL.includes(i)){ TSEL.push(i); added.add(i); paintSel(); openSheet(); } });
@@ -806,7 +837,7 @@ async function splitName(s){
 }
 const NAME_TAIL={"介":"スケ","助":"スケ","輔":"スケ","佑":"スケ","亮":"スケ","祐":"スケ","斗":"ト","人":"ト","登":"ト","也":"ヤ","哉":"ヤ","弥":"ヤ","郎":"ロウ","朗":"ロウ","太":"タ","汰":"タ","平":"ヘイ","兵":"ヘイ","吉":"キチ","夫":"オ","雄":"オ","男":"オ","生":"オ","彦":"ヒコ","蔵":"ゾウ","造":"ゾウ","三":"ゾウ","治":"ジ","司":"ジ","次":"ジ","二":"ジ","樹":"キ","紀":"キ","希":"キ","喜":"キ","子":"コ","美":"ミ","実":"ミ","恵":"エ","江":"エ","絵":"エ","代":"ヨ","世":"ヨ","香":"カ","佳":"カ","華":"カ","奈":"ナ","菜":"ナ","那":"ナ","乃":"ノ","野":"ノ","里":"リ","梨":"リ","莉":"リ","衣":"イ","穂":"ホ","帆":"ホ","葉":"ハ","羽":"ハ","枝":"エ","恵":"エ","慧":"エ","馬":"マ","真":"マ","磨":"マ","麻":"マ","矢":"ヤ","輝":"キ","起":"キ","貴":"キ","基":"キ","規":"キ","之":"ユキ","行":"ユキ","幸":"ユキ","典":"ノリ","則":"ノリ","憲":"ノリ","範":"ノリ","正":"マサ","昭":"アキ","明":"アキ","晃":"アキ","秀":"ヒデ","英":"ヒデ","宏":"ヒロ","弘":"ヒロ","博":"ヒロ","浩":"ヒロ","裕":"ヒロ","洋":"ヒロ","寛":"ヒロ","広":"ヒロ","和":"カズ","一":"イチ","市":"イチ","作":"サク","策":"サク","吾":"ゴ","悟":"ゴ","護":"ゴ","伍":"ゴ","午":"ゴ","冴":"サエ","将":"マサ","昌":"マサ","雅":"マサ"};
 async function yomiOf(s){
-  const parts=String(s||"").trim().split(/\s+/).filter(Boolean); const out=[];
+  const parts=cnJa(String(s||"")).trim().split(/\s+/).filter(Boolean); const out=[];
   /* ver.1.35：名前は分けずに続けて読むほうが正しい（「歩」だけだと「ふ」、「小川歩」なら「あゆみ」）。区切りが名字と名前の境目にそろえば、それを使う */
   if(parts.length===2&&/^[\u3400-\u9fff々\u30a0-\u30ff]+$/.test(parts.join(""))){ try{ const t=await tokenize(parts.join("")), cut=[...parts[0]].length; let n=0, a="", b="", ok=t.length>0;
       const Lt=t[t.length-1]; if(t.length>=2&&Lt&&[...Lt.s].length===1&&NAME_TAIL[Lt.s]&&Lt.q!=="名") Lt.r=NAME_TAIL[Lt.s];   // 名前の終わりの字（介→すけ）
@@ -1475,8 +1506,11 @@ const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5
 const CHOON_W=["ステーション","リハビリテーション","コーポレーション","センター","サービス","デイサービス","グループ","ホーム","ヘルパー","マネージャー","コーディネーター","アドバイザー","カンパニー","ファーマシー","ラボラトリー","テクノロジー","エンジニアリング","スーパー","ケアマネージャー","ソーシャルワーカー","クリーニング","ネットワーク","オフィスサービス","メディカルセンター","ハートフル","ヘルスケアサービス"].filter(w=>w.includes("ー"));
 const CHOON_FIX=CHOON_W.map(w=>[new RegExp(w.replace(/ー/g,"")+"(?![\u30a0-\u30ff])","g"),w]).sort((a,b)=>b[1].length-a[1].length);
 function choonFix(t){ for(const [re,w] of CHOON_FIX) if(!t.includes(w)) t=t.replace(re,w); return t; }
+/* ver.1.36：読み取りが中国の字の形で出すことがある字（步→歩 など）を日本の字に。ちがう字のままだと、よみが作れない */
+const CN_JA={"步":"歩","涉":"渉","德":"徳","惠":"恵","樱":"桜","泽":"沢","边":"辺","齐":"斉","广":"広","东":"東","张":"張","刘":"劉","陈":"陳","杨":"楊","赵":"趙","吴":"呉","孙":"孫","郑":"鄭","胜":"勝","荣":"栄","实":"実","宽":"寛","丰":"豊","冈":"岡","泷":"滝","关":"関","门":"門","间":"間","驹":"駒","马":"馬","鸟":"鳥","岛":"島","长":"長","纪":"紀","绘":"絵","结":"結","彥":"彦","户":"戸","顺":"順","达":"達","辉":"輝","净":"浄","晓":"暁","义":"義","乐":"楽","龙":"竜","际":"際","贵":"貴","丽":"麗","爱":"愛","伟":"偉","进":"進","远":"遠","阳":"陽","鹤":"鶴","滨":"浜","泪":"涙","雄":"雄","铃":"鈴","铁":"鉄","钢":"鋼","银":"銀","锦":"錦","绫":"綾","纯":"純","纱":"紗","红":"紅","绿":"緑","丝":"糸","县":"県","区":"区","医":"医","疗":"療","会":"会","院":"院","连":"連","携":"携","护":"護","师":"師","职":"職","务":"務","处":"処","课":"課","译":"訳","营":"営","业":"業","总":"総","经":"経","理":"理","发":"発","开":"開","设":"設","计":"計","厅":"庁","庆":"慶","华":"華","蓝":"藍","兰":"蘭","霁":"霽","剑":"剣","宝":"宝","亚":"亜","恶":"悪","压":"圧","围":"囲","为":"為","员":"員","荫":"蔭","荣":"栄","卫":"衛","驿":"駅","圆":"円","缘":"縁","樱":"桜","亿":"億","温":"温","价":"価","过":"過","贺":"賀","画":"画","会":"会","坏":"壊","怀":"懐","绘":"絵","学":"学","岳":"岳","乐":"楽","汉":"漢","馆":"館","观":"観","气":"気","归":"帰","龟":"亀","伪":"偽","戏":"戯","旧":"旧","据":"拠","举":"挙","峡":"峡","挟":"挟","乡":"郷","桥":"橋","区":"区","驱":"駆","径":"径","茎":"茎","惠":"恵","继":"継","鸡":"鶏","艺":"芸","剑":"剣","俭":"倹","险":"険","检":"検","显":"顕","验":"験","严":"厳","广":"広","恒":"恒","黄":"黄","国":"国","黑":"黒","谷":"谷","杂":"雑","参":"参","惨":"惨","蚕":"蚕","赞":"賛","残":"残","丝":"糸","齿":"歯","儿":"児","辞":"辞","湿":"湿","实":"実","写":"写","释":"釈","寿":"寿","收":"収","从":"従","兽":"獣","纵":"縦","肃":"粛","处":"処","绪":"緒","叙":"叙","奖":"奨","将":"将","烧":"焼","条":"条","乘":"乗","净":"浄","剩":"剰","叠":"畳","让":"譲","酿":"醸","触":"触","寝":"寝","慎":"慎","尽":"尽","图":"図","粹":"粋","醉":"酔","随":"随","数":"数","枢":"枢","声":"声","静":"静","摄":"摂","专":"専","浅":"浅","战":"戦","践":"践","钱":"銭","潜":"潜","纤":"繊","禅":"禅","双":"双","壮":"壮","争":"争","搜":"捜","插":"挿","巢":"巣","装":"装","骚":"騒","增":"増","藏":"蔵","脏":"臓","即":"即","属":"属","续":"続","堕":"堕","对":"対","体":"体","带":"帯","滞":"滞","台":"台","泷":"滝","择":"択","泽":"沢","单":"単","胆":"胆","团":"団","断":"断","弹":"弾","昼":"昼","铸":"鋳","厅":"庁","听":"聴","镇":"鎮","转":"転","传":"伝","灯":"灯","当":"当","党":"党","盗":"盗","稻":"稲","独":"独","读":"読","届":"届","弐":"弐","悩":"悩","脑":"脳","废":"廃","拜":"拝","卖":"売","麦":"麦","发":"発","发":"発","发":"発","拔":"抜","蛮":"蛮","秘":"秘","滨":"浜","冰":"氷","频":"頻","敏":"敏","瓶":"瓶","复":"複","佛":"仏","并":"併","变":"変","边":"辺","辩":"弁","宝":"宝","丰":"豊","冒":"冒","没":"没","万":"万","满":"満","默":"黙","弥":"弥","药":"薬","译":"訳","与":"与","誉":"誉","摇":"揺","样":"様","谣":"謡","来":"来","赖":"頼","乱":"乱","览":"覧","略":"略","隆":"隆","虑":"慮","两":"両","猎":"猟","绿":"緑","类":"類","礼":"礼","历":"歴","恋":"恋","炼":"錬","炉":"炉","劳":"労","郎":"郎","录":"録","湾":"湾"};
+const cnJa=t=>t.replace(/[\u4e00-\u9fff]/g,c=>CN_JA[c]||c);
 function normLine(t){
-  return choonFix(String(t).normalize("NFKC").replace(/攜/g,"携").replace(/內/g,"内").replace(/[(（]{2,}/g,"(").replace(/[)）]{2,}/g,")").replace(/(医療|社会福祉|学校|宗教|社団|財団|特定非営利活動)法(?!人)/g,"$1法人").replace(/(株式|有限|合同)会(?!社)/g,"$1会社"))
+  return choonFix(cnJa(String(t).normalize("NFKC")).replace(/攜/g,"携").replace(/內/g,"内").replace(/[(（]{2,}/g,"(").replace(/[)）]{2,}/g,")").replace(/(医療|社会福祉|学校|宗教|社団|財団|特定非営利活動)法(?!人)/g,"$1法人").replace(/(株式|有限|合同)会(?!社)/g,"$1会社"))
     .replace(/(^|[^A-Za-z])[EＥPＰ]\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])F\s?A\s?[X×xＸ](?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])T\s?E\s?[LI1l|](?![A-Za-z])/g,"$1TEL").replace(/電詰|電語|雷話|電誥/g,"電話").replace(/携滞|携待|搗帯/g,"携帯")   // ver.1.26：印の読み違い
     .replace(/\+\s?81[\s\-]?(?:\(\s*0\s*\)\s?)?\(?0?(\d)/g,"0$1")   // ver.1.26：+81-95-… → 095-…
     .replace(/(?<=\d)[lI|丨](?=[\d\-])|(?<=[\d\-])[lI|丨](?=\d)/g,"1")   // ver.1.26：数字の間の l・I は 1
