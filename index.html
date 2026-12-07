@@ -159,7 +159,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.34（2026-12-08）</div>
+  <div class="ver" id="ver">ver.1.35（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -788,10 +788,11 @@ function build(i){ kuromoji.builder({dicPath:paths[i]}).build((e,t)=>{ if(e){ if
 try{ importScripts("https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/build/kuromoji.js"); build(0); }
 catch(e){ try{ importScripts("https://unpkg.com/kuromoji@0.1.2/build/kuromoji.js"); build(1); }catch(e2){ postMessage({type:"err",msg:String(e2)}); } }
 onmessage=ev=>{ const d=ev.data; let out=[]; try{ out=tk.tokenize(d.text).map(x=>({s:x.surface_form,r:x.reading,p:x.pos_detail_1,q:x.pos_detail_3,t:x.word_type})); }catch(e){} postMessage({type:"res",id:d.id,out}); };`;
-function kuro(){ if(!kuroP) kuroP=new Promise((res,rej)=>{ try{ kuroW=new Worker(URL.createObjectURL(new Blob([KURO_SRC],{type:"text/javascript"})));
-  kuroW.onmessage=e=>{ const d=e.data; if(d.type==="ready") res(); else if(d.type==="err"){ kuroP=null; rej(new Error(d.msg)); } else if(d.type==="res"){ const f=kuroCB.get(d.id); kuroCB.delete(d.id); f&&f(d.out); } }; }catch(e){ kuroP=null; rej(e); } });
+function kuro(){ if(!kuroP) kuroP=new Promise((res,rej)=>{ const to=setTimeout(()=>{ try{ kuroW&&kuroW.terminate(); }catch(e){} kuroW=null; kuroP=null; rej(new Error("kuro timeout")); },30000);   // ver.1.35：30秒で用意できなければ、次はやり直す
+    try{ kuroW=new Worker(URL.createObjectURL(new Blob([KURO_SRC],{type:"text/javascript"})));
+  kuroW.onmessage=e=>{ const d=e.data; if(d.type==="ready"){ clearTimeout(to); res(); } else if(d.type==="err"){ clearTimeout(to); kuroP=null; rej(new Error(d.msg)); } else if(d.type==="res"){ const f=kuroCB.get(d.id); kuroCB.delete(d.id); f&&f(d.out); } }; }catch(e){ clearTimeout(to); kuroP=null; rej(e); } });
   return kuroP; }
-const tokenize=async text=>{ await kuro(); return new Promise(r=>{ const id=++kuroSeq; kuroCB.set(id,r); kuroW.postMessage({id,text}); }); };
+const tokenize=async text=>{ await kuro(); return new Promise((r,j)=>{ const id=++kuroSeq; kuroCB.set(id,r); kuroW.postMessage({id,text}); setTimeout(()=>{ if(kuroCB.has(id)){ kuroCB.delete(id); j(new Error("tokenize timeout")); } },8000); }); };
 /* 名前に空白がない時（山田太郎）、姓と名の境目が分かれば「山田 太郎」にする */
 const ONE_SEI=[..."林森原堀関東西北南辻岡島嶋谷星泉岩沢澤浜濱堤柳菊桜櫻牧梅竹杉松畑秋黒白宮村坂平本鈴楠栗萩椎桐宗舘館新中上下前樋境岸藤菅葛江河湊庄塚丸角峰峯岳丘沖磯"];   // よくある1字の名字
 async function splitName(s){
@@ -806,12 +807,17 @@ async function splitName(s){
 const NAME_TAIL={"介":"スケ","助":"スケ","輔":"スケ","佑":"スケ","亮":"スケ","祐":"スケ","斗":"ト","人":"ト","登":"ト","也":"ヤ","哉":"ヤ","弥":"ヤ","郎":"ロウ","朗":"ロウ","太":"タ","汰":"タ","平":"ヘイ","兵":"ヘイ","吉":"キチ","夫":"オ","雄":"オ","男":"オ","生":"オ","彦":"ヒコ","蔵":"ゾウ","造":"ゾウ","三":"ゾウ","治":"ジ","司":"ジ","次":"ジ","二":"ジ","樹":"キ","紀":"キ","希":"キ","喜":"キ","子":"コ","美":"ミ","実":"ミ","恵":"エ","江":"エ","絵":"エ","代":"ヨ","世":"ヨ","香":"カ","佳":"カ","華":"カ","奈":"ナ","菜":"ナ","那":"ナ","乃":"ノ","野":"ノ","里":"リ","梨":"リ","莉":"リ","衣":"イ","穂":"ホ","帆":"ホ","葉":"ハ","羽":"ハ","枝":"エ","恵":"エ","慧":"エ","馬":"マ","真":"マ","磨":"マ","麻":"マ","矢":"ヤ","輝":"キ","起":"キ","貴":"キ","基":"キ","規":"キ","之":"ユキ","行":"ユキ","幸":"ユキ","典":"ノリ","則":"ノリ","憲":"ノリ","範":"ノリ","正":"マサ","昭":"アキ","明":"アキ","晃":"アキ","秀":"ヒデ","英":"ヒデ","宏":"ヒロ","弘":"ヒロ","博":"ヒロ","浩":"ヒロ","裕":"ヒロ","洋":"ヒロ","寛":"ヒロ","広":"ヒロ","和":"カズ","一":"イチ","市":"イチ","作":"サク","策":"サク","吾":"ゴ","悟":"ゴ","護":"ゴ","伍":"ゴ","午":"ゴ","冴":"サエ","将":"マサ","昌":"マサ","雅":"マサ"};
 async function yomiOf(s){
   const parts=String(s||"").trim().split(/\s+/).filter(Boolean); const out=[];
+  /* ver.1.35：名前は分けずに続けて読むほうが正しい（「歩」だけだと「ふ」、「小川歩」なら「あゆみ」）。区切りが名字と名前の境目にそろえば、それを使う */
+  if(parts.length===2&&/^[\u3400-\u9fff々\u30a0-\u30ff]+$/.test(parts.join(""))){ try{ const t=await tokenize(parts.join("")), cut=[...parts[0]].length; let n=0, a="", b="", ok=t.length>0;
+      const Lt=t[t.length-1]; if(t.length>=2&&Lt&&[...Lt.s].length===1&&NAME_TAIL[Lt.s]&&Lt.q!=="名") Lt.r=NAME_TAIL[Lt.s];   // 名前の終わりの字（介→すけ）
+      for(const x of t){ const L=[...x.s].length; if(!x.r||x.r==="*"||n<cut&&n+L>cut){ ok=false; break; } if(n<cut) a+=x.r; else b+=x.r; n+=L; }
+      if(ok&&a&&b) return kata2hira(a)+" "+kata2hira(b); }catch(e){} }
   for(const p of parts){ if(!/[\u3400-\u9fff\u30a0-\u30ff]/.test(p)){ out.push(/^[\u3040-\u309f]+$/.test(p)?p:""); continue; }
     const t=await tokenize(p); if(!t.length||t.some(x=>!x.r||x.r==="*")) { out.push(""); continue; }
     // ver.1.26：名前の終わりの字は名前の読み（暢介 の 介 は「かい」でなく「すけ」）
     if(t.length>=2){ const L=t[t.length-1]; if([...L.s].length===1&&NAME_TAIL[L.s]&&L.q!=="名") L.r=NAME_TAIL[L.s]; }
     out.push(kata2hira(t.map(x=>x.r).join(""))); }
-  return out.every(Boolean)?out.join(" "):"";
+  return out.every(Boolean)?out.join(" "):out[0]||"";   // ver.1.35：名前の字が読めない時も、名字のよみだけは入れる
 }
 /* ver.1.23：名前を手で直したら（「城 戸暢介」→「城戸 暢介」）、よみも作り直す（よみを自分で打った時はそのまま） */
 let nameTimer=0;
@@ -820,11 +826,16 @@ function nameTyped(){ clearTimeout(nameTimer); nameTimer=setTimeout(async()=>{
   const before=nm.value; let y=""; try{ y=await yomiOf(before); }catch(e){}
   if($("f_kana")!==el||el.dataset.user||nm.value!==before) return;
   el.value=y; el.classList.toggle("warn",!!y); },700); }
-async function fillKana(force){
-  const el=$("f_kana"), nm=$("f_name"); if(!el||!nm) return;
-  if(!force && el.value.trim()) return;
-  try{ const before=nm.value, sp=await splitName(before); if(nm.value===before&&sp!==before) nm.value=sp;
-    const y=await yomiOf(nm.value); if($("f_kana")===el && (force||!el.value.trim()) && y){ el.value=y; el.classList.add("warn"); } }catch(e){}
+async function fillKana(force,tries){
+  /* ver.1.35：よみの部品の読み込みが遅い・失敗した時は、少し待ってやり直す（3回まで）。画面を作り直していても、今の枠に入れる */
+  const nm=$("f_name"), el0=$("f_kana"); if(!nm||!el0) return;
+  if(!force && el0.value.trim()) return;
+  let y="";
+  try{ const before=nm.value, sp=await splitName(before); const nm2=$("f_name"); if(nm2&&nm2.value===before&&sp!==before) nm2.value=sp;
+    y=await yomiOf(($("f_name")||nm).value); }catch(e){}
+  const el=$("f_kana"); if(!el||el.dataset.user) return;
+  if(y){ if(force||!el.value.trim()){ el.value=y; el.classList.add("warn"); } return; }
+  if((tries||0)<4&&/[\u3400-\u9fff]/.test(($("f_name")||nm).value)) setTimeout(()=>fillKana(force,(tries||0)+1),3000);
 }
 
 /* ---------- 予備の保存・戻す・一覧表 ---------- */
