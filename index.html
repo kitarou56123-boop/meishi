@@ -159,7 +159,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.33（2026-12-07）</div>
+  <div class="ver" id="ver">ver.1.34（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -660,6 +660,9 @@ function addrNum(addr,town){
 async function fixAddrByZip(card,warn){
   await fixAddrByZip0(card,warn);
   if(card.addr) card.addr=addrNum(card.addr,card._town); delete card._town;
+  /* ver.1.33：「…35号823」のように、住所の終わりに郵便番号の数字のかけらが付いた時は外す */
+  if(card.addr&&card.zip){ const m=card.addr.match(/(号|番地|番)\s*(\d{2,4})$/); const zd=card.zip.replace(/\D/g,""), sub=(a,b)=>{ let i=0; for(const c of b){ i=a.indexOf(c,i); if(i<0) return false; i++; } return true; };
+    if(m&&sub(zd,m[2])) card.addr=card.addr.slice(0,-m[0].length+m[1].length); }
 }
 function editDist(a,b){ a=[...a]; b=[...b]; const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j;
   for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
@@ -1029,7 +1032,7 @@ async function readBox(img,b,vert){
      （小さく詰めた「(〇九五)」や漢数字の電話は、倒して読むほうが落ちにくい） */
   const mx=(b.x0+b.x1)/2;
   if(vert){ const cc=crop(img,b), r=await v5ReadColumn(cc), r2=await v5Line(rot90(cc,270)); r2.cy=(r2.cp||[]).map(f=>f*cc.height);
-    const w=r2.pa>r.pa+0.02&&[...r2.t].length>=[...r.t].length*0.8?r2:r; w.cps=(w.cy||[]).map(y=>[mx,b.y0+y]); return w; }   // ver.1.32：1字ずつの場所（写真の上）
+    const w=(r2.pa>r.pa+0.02&&[...r2.t].length>=[...r.t].length*0.8)||(r2.p>r.p*1.2&&[...r2.t].length>=[...r.t].length)?r2:r; w.cps=(w.cy||[]).map(y=>[mx,b.y0+y]); return w; }   // ver.1.32：1字ずつの場所（写真の上）   // ver.1.33：全体の自信がはっきり高く字も多い時も倒して読んだほう
   let r=await v5Line(crop(img,b)), B=b;
   // 自信がない時・数字のある行（住所・電話）は、まわりを少し広げて読み直し、良いほうを使う（端の字が欠けるのを防ぐ）
   if(r.p<0.97||/\d/.test(r.t)){ const h=b.y1-b.y0, b2={x0:Math.max(0,b.x0-h*0.3),y0:Math.max(0,b.y0-h*0.25),x1:Math.min(img.width,b.x1+h*0.3),y1:Math.min(img.height,b.y1+h*0.25)}; const r2=await v5Line(crop(img,b2));
@@ -1130,14 +1133,54 @@ async function readColumnSmart(img,b,depth){
   if(zip&&out.length){ const f=out[0]; f.t=zip.t+" "+f.t; f.cps=zip.cps.concat([null],f.cps||[]); f.y0=zip.y0; }
   return out;
 }
+/* ver.1.33：縦書きで、1字だけの四角い箱（大きく離した名前の「城」「秀」など）が、上か下の列と同じ並びにある時は、その列にまとめる */
+function mergeColBoxes(boxes){
+  const B=boxes.map(b=>({...b})), sq=b=>{ const w=b.x1-b.x0, h=b.y1-b.y0; return w<h*1.7&&h<w*1.7; };
+  let changed=true;
+  while(changed){ changed=false;
+    for(let i=0;i<B.length&&!changed;i++){ const a=B[i]; if(!sq(a)) continue; const aw=a.x1-a.x0;
+      for(let j=0;j<B.length;j++){ if(i===j) continue; const c=B[j], cw=c.x1-c.x0; if(!(isTall(c)||sq(c))) continue;
+        const ov=Math.min(a.x1,c.x1)-Math.max(a.x0,c.x0), gap=Math.max(a.y0-c.y1,c.y0-a.y1);
+        if(ov<Math.min(aw,cw)*0.6||gap>Math.max(aw,cw)*0.9||aw>cw*1.3||aw<cw*0.6) continue;   // 字の幅が列とほぼ同じ（〒852/-8123 の箱は横に長いので入れない）
+        if(Math.abs((a.x0+a.x1)/2-(c.x0+c.x1)/2)>Math.max(aw,cw)*0.35) continue;
+        c.x0=Math.min(a.x0,c.x0); c.x1=Math.max(a.x1,c.x1); c.y0=Math.min(a.y0,c.y0); c.y1=Math.max(a.y1,c.y1); B.splice(i,1); changed=true; break; } } }
+  return B;
+}
+/* ver.1.33：縦書きの列の箱が、細い字（一・ー）のところで短く切れていたら、下へのばす（電話の「八一一一」の終わりが読めなかった） */
+function extendCol(img,b,boxes){
+  const w=b.x1-b.x0; let H=img.height, y1=b.y1;
+  for(const o of boxes||[]) if(o!==b&&o.y0>=b.y1-2&&Math.min(o.x1,b.x1)-Math.max(o.x0,b.x0)>0) H=Math.min(H,o.y0);   // 下にほかの箱があれば、そこまで
+  for(let k=0;k<12;k++){ const r={x0:b.x0,x1:b.x1,y0:y1,y1:Math.min(H,y1+Math.round(w*1.2))}; if(r.y1-r.y0<4) break;
+    const I=colInk(img,r); if(!I||!I.segs.length) break; const s0=I.segs[0];
+    if(s0.a>w*0.9||s0.xa<w*0.1&&s0.xb>w*0.9&&s0.ht>w) break;   // 離れている・となりの物
+    const cx=(s0.xa+s0.xb)/2; if(cx<w*0.2||cx>w*0.8) break;
+    let e=s0.b; for(const s of I.segs.slice(1)){ if(s.a-e>w*0.9) break; e=s.b; }
+    y1=r.y0+e+2; if(e<r.y1-r.y0-2) { const r2={x0:b.x0,x1:b.x1,y0:y1,y1:Math.min(H,y1+Math.round(w*0.9))}; const I2=colInk(img,r2); if(!I2||!I2.segs.length) break; } }
+  return y1>b.y1?{...b,y1:Math.min(H,y1+Math.round(w*0.1))}:b;
+}
+/* ver.1.33：横書きの箱が2行ぶんの高さの時（〒852 と -8123 を1つの箱にした時）は、1行ずつ読む */
+async function readMultiLine(img,b){
+  const one=async bb=>Object.assign({},bb,await readBox(img,bb,false),{vert:false,sz:bb.y1-bb.y0});
+  const w=b.x1-b.x0, h=b.y1-b.y0; if(w>h*4) return [await one(b)];
+  const I=colInk(img,b); if(!I) return [await one(b)];
+  const g=I.segs.filter(s=>s.ht>=h*0.2&&s.wd>=w*0.3); if(g.length<2||g.length>4||Math.max(...g.map(x=>x.ht))>Math.min(...g.map(x=>x.ht))*1.6) return [await one(b)];   // 行の高さがそろう時だけ
+  const out=[], parts=[];
+  for(const s of g){ const pad=Math.round(s.ht*0.2); parts.push(await one({...b,y0:b.y0+Math.max(0,s.a-pad),y1:b.y0+Math.min(h,s.b+pad)})); }
+  const t=parts.map(x=>x.t).filter(Boolean).join(" "); if(!t) return [await one(b)];
+  const it={...b,t,p:Math.min(...parts.map(x=>x.p||1)),vert:false,sz:Math.max(...parts.map(x=>x.sz)),cps:[].concat(...parts.map((x,i)=>(i?[null]:[]).concat(x.cps||[])))};
+  out.push(it); return out;
+}
 async function readOnce(img,vertMode,boxes){
   boxes=boxes||(await v5Boxes(img)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
-  if(!vertMode) boxes=mergeLineBoxes(boxes);
+  if(!vertMode) boxes=mergeLineBoxes(boxes); else boxes=mergeColBoxes(boxes);
   const items=[];
   const parts=[];
-  for(const b of boxes){ const v=vertMode&&isTall(b);
+  const E=boxes.map(b=>vertMode&&isTall(b)?extendCol(img,b,boxes):b);
+  const inside=(b,e)=>{ const ix=Math.min(e.x1,b.x1)-Math.max(e.x0,b.x0), iy=Math.min(e.y1,b.y1)-Math.max(e.y0,b.y0); return ix>0&&iy>0&&ix*iy>(b.x1-b.x0)*(b.y1-b.y0)*0.6; };
+  for(let i=0;i<boxes.length;i++){ const b=E[i], v=vertMode&&isTall(boxes[i]);
+    if(E.some((e,j)=>j!==i&&e!==boxes[j]&&inside(boxes[i],e))) continue;   // ver.1.33：下へのばした列の中に入った小さな箱は読まない
     if(v) parts.push(...await readColumnSmart(img,b,0));   // ver.1.32：列を字の並びの形で分けて読む
-    else parts.push(Object.assign({},b,await readBox(img,b,false),{vert:false,sz:b.y1-b.y0})); }
+    else parts.push(...await readMultiLine(img,b)); }
   for(const it of parts){
     if(junk(it.t)) continue;
     const v=it.vert, ch=[...it.t];
@@ -1352,7 +1395,7 @@ function kanjiTel(m){
 /* ver.1.21：電話番号は、固定でも携帯でも桁数が決まっている（0から始まる10桁、携帯・050などは11桁）。
    数字と漢数字がまざっても、かっこ・ハイフンなどの記号を除いて続いた数字なら電話番号と見なして数字に直す。
    「一」は 1 か ー（区切り）かわからないので、桁数が合う読み方を選ぶ。頭の0が読めていない時（(九五)…）は足す */
-function telRun(m){
+function telRunBest(m){
   const D=c=>/[0-9]/.test(c)?c:/[〇零OoＯ]/.test(c)?"0":KNUM[c];
   const cs=[...m], amb=[]; cs.forEach((c,i)=>{ if(c==="一") amb.push(i); }); if(amb.length>8) return m;
   let best=null, bs=-1;
@@ -1368,6 +1411,13 @@ function telRun(m){
     const sc=(g.length===3&&g[2].length===4?3:g.length===2&&g[1].length===4?2.5:g.length===1?2:g.length===2&&g[1].length>=5?1:0)-amb.filter((_,k)=>mask>>k&1).length*0.01;
     if(sc>bs){ bs=sc; best=g; }
   }
+  return {best,bs};
+}
+function telRun(m){
+  let {best,bs}=telRunBest(m);
+  /* ver.1.33：同じ字が続く所（八一一一）は、読み取りで1字落ちやすい。区切りのそろった番号になるなら、続く字を1つ足した読み方も比べる */
+  if(bs<3){ const re=/([〇零一二三四五六七八九])\1+/g; let x;
+    while((x=re.exec(m))){ const v=m.slice(0,x.index)+x[1]+m.slice(x.index); const r=telRunBest(v); if(r.best&&r.bs-0.6>bs){ best=r.best; bs=r.bs-0.6; } } }
   if(!best) return m;
   let g=best;
   if(g.length===2){ const r=g[1]; g=[g[0],r.slice(0,-4),r.slice(-4)]; if(!g[1]) g=[best[0]+best[1]]; }
@@ -1415,7 +1465,7 @@ const CHOON_W=["ステーション","リハビリテーション","コーポレ�
 const CHOON_FIX=CHOON_W.map(w=>[new RegExp(w.replace(/ー/g,"")+"(?![\u30a0-\u30ff])","g"),w]).sort((a,b)=>b[1].length-a[1].length);
 function choonFix(t){ for(const [re,w] of CHOON_FIX) if(!t.includes(w)) t=t.replace(re,w); return t; }
 function normLine(t){
-  return choonFix(String(t).normalize("NFKC").replace(/攜/g,"携").replace(/內/g,"内").replace(/(医療|社会福祉|学校|宗教|社団|財団|特定非営利活動)法(?!人)/g,"$1法人").replace(/(株式|有限|合同)会(?!社)/g,"$1会社"))
+  return choonFix(String(t).normalize("NFKC").replace(/攜/g,"携").replace(/內/g,"内").replace(/[(（]{2,}/g,"(").replace(/[)）]{2,}/g,")").replace(/(医療|社会福祉|学校|宗教|社団|財団|特定非営利活動)法(?!人)/g,"$1法人").replace(/(株式|有限|合同)会(?!社)/g,"$1会社"))
     .replace(/(^|[^A-Za-z])[EＥPＰ]\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])F\s?A\s?[X×xＸ](?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])T\s?E\s?[LI1l|](?![A-Za-z])/g,"$1TEL").replace(/電詰|電語|雷話|電誥/g,"電話").replace(/携滞|携待|搗帯/g,"携帯")   // ver.1.26：印の読み違い
     .replace(/\+\s?81[\s\-]?(?:\(\s*0\s*\)\s?)?\(?0?(\d)/g,"0$1")   // ver.1.26：+81-95-… → 095-…
     .replace(/(?<=\d)[lI|丨](?=[\d\-])|(?<=[\d\-])[lI|丨](?=\d)/g,"1")   // ver.1.26：数字の間の l・I は 1
@@ -1579,6 +1629,12 @@ function parseCard(rows){
     rest=t0; for(const g of got) rest=rest.replace(new RegExp([...g].map(c=>c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s*")),"  ");   // 元の空白は残す
     if(got.length){ card.title=got.join(" "); rest=rest.replace(/[・\/／,、|｜]/g," ").replace(/\s+/g," ").trim(); if([...rest.replace(/\s/g,"")].length>=2) memo.push(rest); }
     else { card.title=""; memo.push(t0); } }
+  /* ver.1.33：漢字だけの名前が「城 山利 秀」のように切れて読めた時は、つないでおく（名字と名前の境目はあとで splitName が決める） */
+  if(card.name&&/^[\u3400-\u9fff々\s]+$/.test(card.name)){ const z=card.name.replace(/\s+/g,""); if([...z].length<=6&&card.name.split(/\s+/).length>=3) card.name=z; }
+  /* ver.1.33：縦書きで「医療法人」と「三原台病院」がつながって読め、間の「稲仁会」が別の列になった時は、間に入れる */
+  { const m=card.company&&card.company.match(/^(医療法人(?:社団|財団)?|社会福祉法人|学校法人|一般(?:社団|財団)法人|公益(?:社団|財団)法人)\s*(.+)$/);
+    if(m&&!/会/.test(m[2].split(/\s/)[0])){ const r=R.find(r=>!r.used&&r.left&&/^[\u4e00-\u9fff々]{1,5}会[。．.、!！]?$/.test(r.left.replace(/[\s!！]/g,"")));
+      if(r){ card.company=m[1]+" "+r.left.replace(/[\s。．.、!！]/g,"")+" "+m[2]; r.used=1; } } }
   /* ver.1.32：社名の英語の書き方（SUNRISE CO.,LTD. など）は、日本語の社名があればメモへ */
   const EN_CO=/^[A-Za-z0-9&.,'\-\s()]*(CO\.?,?\s*LTD|INC|CORP|CORPORATION|LIMITED|LTD|K\.K\.|MEDICAL|HOSPITAL|CLINIC|GROUP|HOLDINGS)[A-Za-z0-9&.,'\-\s()]*$/i;
   if(card.company){ const tk=card.company.split(" "), en=tk.filter(x=>/^[\x20-\x7e]+$/.test(x)), jp=tk.filter(x=>!/^[\x20-\x7e]+$/.test(x));
