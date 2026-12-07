@@ -159,7 +159,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.32（2026-12-07）</div>
+  <div class="ver" id="ver">ver.1.33（2026-12-07）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -661,6 +661,8 @@ async function fixAddrByZip(card,warn){
   await fixAddrByZip0(card,warn);
   if(card.addr) card.addr=addrNum(card.addr,card._town); delete card._town;
 }
+function editDist(a,b){ a=[...a]; b=[...b]; const d=Array.from({length:a.length+1},(_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
 async function fixAddrByZip0(card,warn){
   if(!card.zip&&card.addr){ await zipFromAddr(card,warn); return; }
   const z=await zipLook(card.zip);
@@ -673,7 +675,11 @@ async function fixAddrByZip0(card,warn){
   card._town=town;
   if(rest!==null){ card.addr=head+town+rest; return; }
   rest=at(z.city);
-  if(rest!==null){ card.addr=head+rest; return; }
+  if(rest!==null){
+    /* ver.1.32：町名が少し読み違えられている時（星ケ台→星台、文京→京、福増→福增）は、表の町名に直す */
+    const m=town&&rest.match(/^([^0-9０-９\s]*?)(?=[0-9０-９]|[〇一二三四五六七八九十]+(?:丁目|番|号|ー|-)|\s|$)/);
+    if(m&&m[1]&&editDist(m[1],town)<=Math.max(1,Math.ceil(town.length/3))){ card.addr=head+town+rest.slice(m[1].length); return; }
+    card.addr=head+rest; return; }
   // 町名・市の名前が読めていない時：表の町名まで＋読み取った番地（数字から後ろ）。自信なしの印を付ける
   const num=a.match(/[0-9０-９][0-9０-９\-－ー―—一丁目番地号の]*.*$/);
   card.addr=head+town+(num?num[0]:"");
@@ -1030,7 +1036,21 @@ async function readBox(img,b,vert){
     const l1=r.t.replace(/\s/g,"").length, l2=r2.t.replace(/\s/g,"").length;
     if((l2>l1&&r2.pa>=r.pa-0.03)||(l2>=l1&&r2.pa>r.pa+0.01)){ r=r2; B=b2; } }
   r.cps=(r.cp||[]).map(f=>[B.x0+f*(B.x1-B.x0),(B.y0+B.y1)/2]);
+  dropBlank(img,B,r);
   return r;
+}
+/* ver.1.32：横書きの行で、字のない すき間（「木村　明美」の広い空白）に読まれた字は捨てる */
+function dropBlank(img,B,r){
+  const ch=[...r.t]; if(!r.cps||r.cps.length!==ch.length||ch.length<3) return;
+  const c=crop(img,B), w=c.width, h=c.height; if(w<8||h<8) return;
+  const d=c.getContext("2d").getImageData(0,0,w,h).data, L=new Float32Array(w*h); let mn=255,sum=0;
+  for(let i=0;i<w*h;i++){ const v=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11; L[i]=v; sum+=v; if(v<mn) mn=v; }
+  const mean=sum/(w*h); if(mean-mn<60) return; const th=(mean+mn)/2, colN=new Int32Array(w);
+  for(let x=0;x<w;x++){ let n=0; for(let y=0;y<h;y++) if(L[y*w+x]<th) n++; colN[x]=n; }
+  const rad=Math.max(2,Math.round(h*0.22)), keep=ch.map((cc,i)=>{ if(/\s/.test(cc)) return true; const x=Math.round(r.cps[i][0]-B.x0); let n=0;
+    for(let k=Math.max(0,x-rad);k<=Math.min(w-1,x+rad);k++) n+=colN[k]; return n>0; });
+  if(keep.every(Boolean)||keep.filter(x=>!x).length>2) return;
+  r.t=ch.filter((_,i)=>keep[i]).join(""); r.cps=r.cps.filter((_,i)=>keep[i]); if(r.cp) r.cp=r.cp.filter((_,i)=>keep[i]);
 }
 const junk=t=>!t||!t.replace(/[\s|丨l1I.,:;'"`ー一_\-]/g,"").length;
 /* ver.1.15：横書きで、字と字が離して印刷された行（T E L　0 9 5 ( 8 4 7 ) など）は、字の場所が細切れになり、
@@ -1039,7 +1059,7 @@ function mergeLineBoxes(boxes){
   /* 上下2行にまたがってつながった箱（行の終わりの数字がたてにそろった所など）は、となりの行の高さで分ける */
   const sp=[];
   for(const b of boxes){ const h=b.y1-b.y0;
-    const cs=boxes.filter(o=>o!==b&&(o.y1-o.y0)<h*0.75&&(o.x1-o.x0)>(o.y1-o.y0)*1.5).map(o=>(o.y0+o.y1)/2).filter(c=>c>b.y0&&c<b.y1).sort((x,y)=>x-y), cl=[];
+    const cs=boxes.filter(o=>o!==b&&(o.y1-o.y0)<h*0.75&&(o.x1-o.x0)>(o.y1-o.y0)*1.5&&o.x0<b.x1+h*0.5&&o.x1>b.x0-h*0.5)   /* ver.1.32：離れた所（右の列）の行では分けない（大きな名前が切れていた） */.map(o=>(o.y0+o.y1)/2).filter(c=>c>b.y0&&c<b.y1).sort((x,y)=>x-y), cl=[];
     for(const c of cs){ if(cl.length&&c-cl[cl.length-1]<h*0.3) continue; cl.push(c); }
     if(cl.length<2){ sp.push(b); continue; }
     let y=b.y0; for(let i=0;i<cl.length;i++){ const y2=i<cl.length-1?(cl[i]+cl[i+1])/2:b.y1; sp.push({...b,y0:y,y1:y2}); y=y2; } }
@@ -1190,10 +1210,29 @@ function findCard0(cv,items){
 }
 /* ver.1.27：速くする。読む前に、字の場所だけで名刺の傾きを見て、まっすぐにしてから1回だけ読む
    （前は、全部読んでから傾きに気づいて、もう一度全部読み直していた） */
+/* ver.1.32：字の行（縦書きは列）の傾き（度）。黒い点を少しずつ回して、行ごとの数のばらつきが一番大きくなる角度（ふつうの傾きなおしのやり方） */
+function textAngle(cv,vert,R){
+  const bw=R.x1-R.x0, bh=R.y1-R.y0, k=Math.min(1,420/Math.max(bw,bh)), w=Math.max(1,Math.round(bw*k)), h=Math.max(1,Math.round(bh*k));
+  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,w,h); g.drawImage(cv,R.x0,R.y0,bw,bh,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h); for(let i=0;i<w*h;i++) L[i]=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11;
+  /* まわりより暗い所だけを字とする（名刺の外の暗い床が まっすぐな線に見えないように） */
+  const I=new Float64Array((w+1)*(h+1)); for(let y=0;y<h;y++){ let rs=0; for(let x=0;x<w;x++){ rs+=L[y*w+x]; I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+rs; } }
+  const rr=Math.max(4,Math.round(Math.max(w,h)/40)), P=[];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const x0=Math.max(0,x-rr),x1=Math.min(w,x+rr+1),y0=Math.max(0,y-rr),y1=Math.min(h,y+rr+1);
+    const m=(I[y1*(w+1)+x1]-I[y0*(w+1)+x1]-I[y1*(w+1)+x0]+I[y0*(w+1)+x0])/((x1-x0)*(y1-y0)); if(L[y*w+x]<m*0.8&&m>60) P.push(vert?y-h/2:x-w/2, vert?x-w/2:y-h/2); }   // 縦書きは x と y を入れかえて同じように見る
+  if(P.length<40) return 0; const n=Math.ceil(Math.hypot(w,h))+2; let best=0, bs=-1;
+  for(let a=-8;a<=8.001;a+=0.5){ const r=a*Math.PI/180, cs=Math.cos(r), sn=Math.sin(r), hist=new Float32Array(n);
+    for(let i=0;i<P.length;i+=2){ const yy=Math.round(P[i+1]*cs-P[i]*sn+n/2); if(yy>=0&&yy<n) hist[yy]++; }
+    let s2=0; for(const v of hist) s2+=v*v; if(s2>bs){ bs=s2; best=a; } }
+  return vert?-best:best;
+}
 async function readAt(cv,vert,bx){
   bx=bx||(await v5Boxes(cv)).filter(b=>(b.x1-b.x0)>4&&(b.y1-b.y0)>4);
   const c=bx.length?findCard(cv,bx):null;
-  if(c&&c.ang&&Math.abs(c.ang)>=1.5){ const st=tiltCanvas(cv,c.ang); st.framed=cv.framed; cv=st; bx=null; }
+  if(bx.length){ const R={x0:Math.min(...bx.map(b=>b.x0)),y0:Math.min(...bx.map(b=>b.y0)),x1:Math.max(...bx.map(b=>b.x1)),y1:Math.max(...bx.map(b=>b.y1))};
+    /* ver.1.32：名刺のふちの傾きで直す。ただし字の行の傾き（textAngle）と3度より大きく違う時（白い名刺を枠いっぱいに撮って、ふちを見まちがえた時など）は、字の行の傾きのほうにする */
+    const ca=c&&c.ang||0, ta=Math.abs(ca)>=1.5?textAngle(cv,vert,R):ca, ang=Math.abs(ca-ta)>3?(Math.abs(ta)>=2.5?ta:0):ca;
+    if(Math.abs(ang)>=1.5){ const st=tiltCanvas(cv,ang); st.framed=cv.framed; cv=st; bx=null; } }
   return {canvas:cv,...(await readOnce(cv,vert,bx))};
 }
 async function readCard(img,auto){
@@ -1222,7 +1261,7 @@ async function readCard(img,auto){
   items.sort((a,b)=>V?mid(b)-mid(a):mid(a)-mid(b));
   const rows=[];
   for(const it of items){ const m=mid(it);
-    const r=rows.find(r=>Math.abs(r.m-m)<Math.min(r.h,it.sz)*0.5 && (!V||Math.max(r.h,it.sz)<Math.min(r.h,it.sz)*1.6));   // ver.1.20：縦書きは、同じ列でも字の大きさがちがう所（「課長」と大きな名前）は分ける
+    const r=rows.find(r=>Math.abs(r.m-m)<Math.min(r.h,it.sz)*0.5 && Math.max(r.h,it.sz)<Math.min(r.h,it.sz)*1.6);   // ver.1.32：横書きも、字の大きさがちがう所（大きな名前と右の住所）は別の行に   // ver.1.20：縦書きは、同じ列でも字の大きさがちがう所（「課長」と大きな名前）は分ける
     if(r){ r.items.push(it); r.h=Math.max(r.h,it.sz); } else rows.push({m,h:it.sz,items:[it]}); }
   for(const r of rows){ r.items.sort((a,b)=>V?a.y0-b.y0:a.x0-b.x0); r.t=r.items.map(x=>x.t).join(" "); r.cps=[]; r.items.forEach((x,i)=>{ if(i) r.cps.push(null); const c=x.cps&&x.cps.length===[...x.t].length?x.cps:[...x.t].map(()=>null); r.cps.push(...c); }); r.p=Math.min(...r.items.map(x=>x.p)); r.sz=Math.max(...r.items.map(x=>x.sz)); }
   rows.sort((a,b)=>V?b.m-a.m:a.m-b.m);
@@ -1273,8 +1312,12 @@ function findEmail(t){
   // 読み取りで @ や . のまわりに空白が入ることがあるので詰めて探す
   let s=t.normalize("NFKC").replace(/\s*[@＠]\s*/g,"@").replace(/[，,]/g,".");
   for(let k=0;k<6;k++){ const n=s.replace(/(@[A-Za-z0-9.\-]*?)(?:\s+\.\s*|\.\s+)(?=[A-Za-z0-9])/,"$1."); if(n===s) break; s=n; }   // ver.1.26：「sample .co. jp」の空白を詰める
+  s=s.replace(/(^|[\s:：])([a-z0-9._\-]{2,12}) ([a-z0-9._\-]{1,12}@)/g,(m0,a,b,c)=>/^(e-?mail|mail|email)$/i.test(b)?m0:a+b+c);   // ver.1.32：「offi ce@」のように @ の前の字の間に入った空白
+  s=s.replace(/(?:E-?mail|Email|EMAIL|E-MAIL|Mail|MAIL|mail|メール|Eメール)\s*[.:：]?\s*(?=[A-Za-z0-9._%+\-]+@)/g," ");   // ver.1.32：「Email.office@…」の印をはずす
+  s=s.replace(/(@[A-Za-z0-9.\-]+?)(co|or|ne|ac|go|lg|ed|gr)jp\b/g,(m0,a,b)=>a.replace(/\.?$/,".")+b+".jp").replace(/(@[A-Za-z0-9\-]+)(com|net|org)(?![.\w\-])/g,(m0,a,b)=>/\.$/.test(a)?m0:a+"."+b);   // ver.1.32：「.orjp」「abccom」の点が抜けた時
+  s=s.replace(/(@[A-Za-z0-9\-]{2,})(jp|com|net)(?![.\w\-])/g,"$1.$2");   // ver.1.32：点が1つもない「@sample-netjp」は最後の jp・com の前に点
   const m=s.match(/[A-Za-z0-9][A-Za-z0-9._%+\-]*@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}/);
-  return m?m[0].replace(/\.$/,""):"";
+  return m?m[0].replace(/\.$/,"").replace(/\.\./g,"."):"";
 }
 /* 縦書きの「ー」は「一」や「|」に読まれやすい。「一」が 1 か ー かを、電話番号（3つに分かれて合計10〜11桁）・郵便番号（3桁-4桁）の形に合うように決める */
 function kanjiNum(m){
@@ -1367,9 +1410,13 @@ function telClean(v,ref){
 }
 const TEL_KEYS=["tel","mobile","fax"];
 const KNUM={"〇":"0","零":"0","一":"1","二":"2","三":"3","四":"4","五":"5","六":"6","七":"7","八":"8","九":"9"};
+/* ver.1.32：縦書きのカタカナの「ー」（たての線）は読み落としやすい。よく使う言葉だけ、ーを戻す */
+const CHOON_W=["ステーション","リハビリテーション","コーポレーション","センター","サービス","デイサービス","グループ","ホーム","ヘルパー","マネージャー","コーディネーター","アドバイザー","カンパニー","ファーマシー","ラボラトリー","テクノロジー","エンジニアリング","スーパー","ケアマネージャー","ソーシャルワーカー","クリーニング","ネットワーク","オフィスサービス","メディカルセンター","ハートフル","ヘルスケアサービス"].filter(w=>w.includes("ー"));
+const CHOON_FIX=CHOON_W.map(w=>[new RegExp(w.replace(/ー/g,"")+"(?![\u30a0-\u30ff])","g"),w]).sort((a,b)=>b[1].length-a[1].length);
+function choonFix(t){ for(const [re,w] of CHOON_FIX) if(!t.includes(w)) t=t.replace(re,w); return t; }
 function normLine(t){
-  return String(t).normalize("NFKC").replace(/攜/g,"携")
-    .replace(/(^|[^A-Za-z])[EＥ]\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])F\s?A\s?[X×xＸ](?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])T\s?E\s?[LI1l|](?![A-Za-z])/g,"$1TEL").replace(/電詰|電語|雷話|電誥/g,"電話").replace(/携滞|携待|搗帯/g,"携帯")   // ver.1.26：印の読み違い
+  return choonFix(String(t).normalize("NFKC").replace(/攜/g,"携").replace(/內/g,"内").replace(/(医療|社会福祉|学校|宗教|社団|財団|特定非営利活動)法(?!人)/g,"$1法人").replace(/(株式|有限|合同)会(?!社)/g,"$1会社"))
+    .replace(/(^|[^A-Za-z])[EＥPＰ]\s?A\s?X(?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])F\s?A\s?[X×xＸ](?![A-Za-z])/g,"$1FAX").replace(/(^|[^A-Za-z])T\s?E\s?[LI1l|](?![A-Za-z])/g,"$1TEL").replace(/電詰|電語|雷話|電誥/g,"電話").replace(/携滞|携待|搗帯/g,"携帯")   // ver.1.26：印の読み違い
     .replace(/\+\s?81[\s\-]?(?:\(\s*0\s*\)\s?)?\(?0?(\d)/g,"0$1")   // ver.1.26：+81-95-… → 095-…
     .replace(/(?<=\d)[lI|丨](?=[\d\-])|(?<=[\d\-])[lI|丨](?=\d)/g,"1")   // ver.1.26：数字の間の l・I は 1
     .replace(/(?<=\d|\d-)[OoＯ](?=[\d\-OoＯ]|\s|$)|(?<=^|\s|[(:：.\-])[OoＯ](?=\d)/g,"0")   // ver.1.26：数字の間の O は 0
@@ -1410,6 +1457,7 @@ function parseCard(rows){
     if(LAB_ONLY.test(t)){ pendLab=t.match(LAB_ONLY)[1]; r.left=""; continue; }
     const pl=pendLab; pendLab="";
     const em=findEmail(t); if(em){ setF("email",em,r.p); t=t.replace(/\s*@\s*/g,"@").split(" ").filter(w=>!w.includes("@")&&!(w.length>1&&em.toLowerCase().includes(w.toLowerCase()))).join(" ").replace(/E-?mail|Ｅメール|メール/ig,""); }
+    t=t.replace(/\b(h?t?tp(s?))\s*[:;]?\s*\/\/?\s*(?=w)/gi,(m0,a,b)=>"http"+b+"://").replace(/\b(w{2,4})\.(?=[A-Za-z0-9\-]+\.)/gi,"www.").replace(/(www\.[A-Za-z0-9\-]+)\.(co|or|ne|ac|go|lg|ed)jp\b/gi,"$1.$2.jp").replace(/(www\.[A-Za-z0-9\-]+)(com|net|org)(?![.\w\-])/gi,(m0,a,b)=>/\.$/.test(a)?m0:a+"."+b);   // ver.1.32：「htp//」「w.」「.orjp」の読み違い
     const um=t.match(/(?:https?:\/\/)?(?:www\.)[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+(?:\/[^\s]*)?|https?:\/\/[^\s]+/i) || (!em && t.match(/\b[A-Za-z0-9\-]+\.(?:co\.jp|or\.jp|ne\.jp|ac\.jp|go\.jp|lg\.jp|ed\.jp|jp|com|net|org)(?:\/[^\s]*)?\b/i));
     if(um){ setF("url",um[0],r.p); t=t.replace(um[0],"").replace(/URL|HP|Web|ホームページ/ig,""); }
     t=digitRuns(t,/[都道府県市区町村郡〒]/.test(t)&&!/(TEL|Tel|tel|FAX|Fax|fax|電話|携帯)/.test(t));   // ver.1.32
@@ -1521,15 +1569,23 @@ function parseCard(rows){
     // 2番目の候補がローマ字の名前ならメモへ
     for(const c of nameCands.slice(1)) if(!c.jp && !c.r.used){ memo.push(c.t); c.r.used=1; }
     // ver.1.6：名刺に書いてある ふりがな（つぐら ひろかず）は「よみ」へ
-    if(!kanaOnly(n)){ const k=nameCands.find(c=>c!==n&&c.jp&&kanaOnly(c)&&!c.r.used); if(k){ card.kana=k.t.replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)); k.r.used=1; } }
+    if(!kanaOnly(n)){ const k=nameCands.find(c=>c!==n&&c.jp&&kanaOnly(c)&&!c.r.used&&Math.abs(R.indexOf(c.r)-R.indexOf(n.r))<=1&&c.sz<n.sz);   /* ver.1.32：ふりがなは名前のすぐ上か下の小さい字だけ（離れたカタカナは社名など） */ if(k){ card.kana=k.t.replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)); k.r.used=1; } }
   }
   if(titleParts.length){ card.title=titleParts.map(x=>x.t).reduce((a,b)=>!a?b:(/[\u30a0-\u30ff]$/.test(a)&&/^[\u3400-\u9fff]/.test(b)?a+b:a+" "+b),"");   /* ver.1.6：「…マネージャー」「課長」はつなげる */ conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
   /* ver.1.32：役職の枠には、社長・部長・課長・理事長・院長・事務長・師長 などの役職だけを入れる。
      「九州地区エリアマネージャー」のような肩書きや、資格（看護師・理学療法士 など）はメモへ */
   if(card.title){ const t0=card.title, t=t0.replace(/(?<=[\u3400-\u9fff々])\s+(?=[\u3400-\u9fff々])/g,""), got=[]; let rest=t;
     for(const m of t.matchAll(new RegExp(`(?:${DEPT_W})?(?:${POS_W})`,"g"))){ if(got.some(g=>g.includes(m[0]))) continue; got.push(m[0]); rest=rest.replace(m[0]," "); }
+    rest=t0; for(const g of got) rest=rest.replace(new RegExp([...g].map(c=>c.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("\\s*")),"  ");   // 元の空白は残す
     if(got.length){ card.title=got.join(" "); rest=rest.replace(/[・\/／,、|｜]/g," ").replace(/\s+/g," ").trim(); if([...rest.replace(/\s/g,"")].length>=2) memo.push(rest); }
     else { card.title=""; memo.push(t0); } }
+  /* ver.1.32：社名の英語の書き方（SUNRISE CO.,LTD. など）は、日本語の社名があればメモへ */
+  const EN_CO=/^[A-Za-z0-9&.,'\-\s()]*(CO\.?,?\s*LTD|INC|CORP|CORPORATION|LIMITED|LTD|K\.K\.|MEDICAL|HOSPITAL|CLINIC|GROUP|HOLDINGS)[A-Za-z0-9&.,'\-\s()]*$/i;
+  if(card.company){ const tk=card.company.split(" "), en=tk.filter(x=>/^[\x20-\x7e]+$/.test(x)), jp=tk.filter(x=>!/^[\x20-\x7e]+$/.test(x));
+    if(jp.length&&en.length&&EN_CO.test(en.join(" "))){ card.company=jp.join(" "); memo.push(en.join(" ")); }
+    else if(!jp.length&&EN_CO.test(card.company)){ const ni=R.findIndex(r=>r.used&&card.name&&r.left&&r.left.replace(/\s/g,"").includes(card.name.replace(/\s/g,"")));
+      const c=R.find((r,i)=>!r.used&&r.left&&(ni<0||i<ni)&&/[\u3040-\u30ff\u3400-\u9fff]/.test(r.left)&&!TITLE_RE.test(r.left)&&!/\d{3}/.test(r.left)&&[...r.left.replace(/\s/g,"")].length>=2);
+      if(c){ memo.push(card.company); card.company=c.left; c.used=1; } } }
   /* 5) 社名が見つからない時：一番上の、大きめの字の残りの行 */
   if(!card.company){ const c=R.find(r=>!r.used&&r.left&&!/^[A-Za-z0-9\s.,\-]+$/.test(r.left)&&[...r.left].length>=2); if(c){ card.company=c.left; conf.company=0; c.used=1; } }
   /* ver.1.26：名前が見つからない時は、残りの行で一番大きな字の、漢字・かなの所を名前に（黄色） */
