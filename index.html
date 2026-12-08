@@ -169,7 +169,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.36（2026-12-08）</div>
+  <div class="ver" id="ver">ver.1.37（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -496,7 +496,9 @@ $("tsClear").onclick=()=>{ TSEL=[]; PSEL=null; paintPart(); paintSel(); closeShe
 $("tsX").onclick=()=>{ TSEL=[]; PSEL=null; paintPart(); paintSel(); closeSheet(); };
 $("tsBtns").onclick=e=>{ const b=e.target.closest("button[data-k]"); if(!b) return; const k=b.dataset.k, el=$("f_"+k); if(!el) return;
   let v=curText(); if(!v) return;
-  let telWarn=false; if(k==="tel"||k==="mobile"||k==="fax"){ const m=telN(v).match(PHONE_RE); const c=telClean(m?(m.find(x=>pdigits(x).length>=10)||m[0]):v,telRef(k)); v=c.v; telWarn=!c.ok; if(!v){ toast("数字が読めませんでした"); return; } }   // ver.1.24：数字だけ
+  let telWarn=false; if(k==="tel"||k==="mobile"||k==="fax"){ const v0=v, m=telN(v).match(PHONE_RE); const c=telClean(m?(m.find(x=>pdigits(x).length>=10)||m[0]):v,telRef(k)); v=c.v; telWarn=!c.ok;
+    if(!c.ok||pdigits(v).length<10){ const r=(telRef(k)||[]).find(x=>/^0\d{1,4}-/.test(x||"")), l=r?telLocal(v0,r):""; if(l){ v=l; telWarn=true; } }   // ver.1.37：市外局番が読めない時はほかの番号から
+    if(!v){ toast("数字が読めませんでした"); return; } }   // ver.1.24：数字だけ
   if(k==="email"){ const m=findEmail(v); if(m) v=m; }
   if(k==="zip"){ const m=v.normalize("NFKC").match(/\d{3}-?\d{4}/); if(m) v=m[0]; }
   if(k==="addr") v=v.replace(/^[〒T亍于]?\s*\d{3}-?\d{4}\s*/,"");
@@ -1530,6 +1532,19 @@ function normLine(t){
 }
 /* ver.1.6：認証マーク（ISO・bsi など）や ロゴの短いローマ字・数字だけの行はメモに入れない */
 const MEMO_JUNK=t=>/^[\x20-\x7e]+$/.test(t)&&!/\s/.test(t.trim()) || /anniversary|accredited|certified|registered|周年|健康経営|KENKO|Investment for Health|ホワイト500|くるみん|えるぼし/i.test(t) || /ISO\s?\d|JIS\s?Q|ISMS|JQA|JACO|BSI|FM\s?\d{4,}|EMS\s?\d{4,}|QMS|プライバシーマーク|Pマーク/i.test(t) || (/^[\x20-\x7e]+$/.test(t) && !/[A-Za-z]{2,}\s[A-Za-z]{2,}\s/.test(t) && t.replace(/\s/g,"").length<=8);
+/* ver.1.37：市外局番が読めない番号（八四六一八一一一）に、ほかの番号（ref）の市外局番を付ける。「一」は1か区切りかを、合わせて10桁・最後が4桁になるように読む */
+function telLocal(t,ref){
+  const area=String(ref||"").split("-")[0]; if(!/^0\d{1,4}$/.test(area)) return "";
+  const need=10-area.length;
+  let x=String(t).normalize("NFKC").replace(/^\s*(電話|TEL|Tel|tel|FAX|Fax|fax|代表|直通)[\s:：.]*/,"").replace(/\s/g,"").replace(/[〇零Oo]/g,"0").replace(/[二三四五六七八九]/g,c=>"23456789"["二三四五六七八九".indexOf(c)]).replace(/[ー\-－‐―−]/g,"-");
+  if(!/^[0-9一\-()（）]+$/.test(x)) return "";
+  x=x.replace(/^[()（）一]+(?=\d)/,"").replace(/[()（）]/g,"");   // 頭の「一」はかっこの読み違い
+  const ones=[...x].map((c,j)=>c==="一"?j:-1).filter(j=>j>=0); if(ones.length>10) return "";
+  for(let mask=0;mask<(1<<ones.length);mask++){ const ch=[...x]; ones.forEach((j,b)=>{ ch[j]=(mask>>b)&1?"-":"1"; });
+    const g=ch.join("").split("-").filter(Boolean), d=g.join("");
+    if(/^\d+$/.test(d)&&d.length===need&&g.length===2&&g[1].length===4) return area+"-"+g[0]+"-"+g[1]; }
+  return "";
+}
 function parseCard(rows){
   const card={company:"",name:"",kana:"",title:"",zip:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
   const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
@@ -1698,6 +1713,13 @@ function parseCard(rows){
   /* ver.1.24：電話・携帯・FAX は数字だけ（市外局番が読めていなければ、ほかの番号から借りる） */
   { const raw={}; for(const k of TEL_KEYS) if(card[k]){ raw[k]=card[k]; const c=telClean(card[k]); card[k]=c.v; if(!c.ok) conf[k]=0; }
     for(const k of TEL_KEYS) if(card[k]&&conf[k]===0){ const c=telClean(raw[k],TEL_KEYS.filter(x=>x!==k&&conf[x]!==0).map(x=>card[x])); if(c.guess){ card[k]=c.v; conf[k]=0.4; } } }
+  /* ver.1.37：「電話一八四六一八一一一」のように、印はあるのに市外局番（かっこの所）が読めずメモに回った行は、
+     ほかの番号の市外局番を借りて電話・FAXに入れる（黄色。telLocal） */
+  { const ref=["tel","fax"].map(k=>card[k]).find(v=>/^0\d{1,4}-/.test(v||"")), ML=card.memo?card.memo.split("\n"):[];
+    if(ref){ for(let i=0;i<ML.length;i++){ const m=ML[i].match(/^\s*(電話|TEL|Tel|tel|FAX|Fax|fax)[\s:：.]*(.+)$/); if(!m) continue;
+        const k=/^f/i.test(m[1])?"fax":"tel"; if(card[k]) continue; const v=telLocal(m[2],ref);
+        if(v){ card[k]=v; conf[k]=0.4; ML.splice(i,1); i--; } }
+      card.memo=ML.join("\n"); } }
   const warn=["company","name","title","zip","addr","tel","mobile","fax","email"].filter(k=>card[k]&&(conf[k]===undefined||conf[k]<(/tel|mobile|fax/.test(k)?0.5:0.8)));
   for(const k of ["company","name"]) if(!card[k]) warn.push(k);
   return {card,warn};
