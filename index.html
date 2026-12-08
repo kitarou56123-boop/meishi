@@ -113,6 +113,13 @@ table.info a{color:var(--mail)}
 .assign{display:none;gap:6px;flex-wrap:wrap;margin-top:8px}
 .assign.on{display:flex}
 .assign button{border:1px solid var(--accent);color:var(--accent);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:.85rem}
+/* ver.1.40：削除の確認（ブラウザの確認は上にアドレスが出るので、自前の画面に） */
+#ask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:22px}
+#ask.on{display:flex}
+#ask .box{background:var(--surface);border-radius:18px;padding:22px 18px 16px;max-width:420px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#askMsg{font-size:1.2rem;font-weight:700;line-height:1.5;margin:0 0 8px}
+#askSub{font-size:1.05rem;color:#b3261e;margin:0 0 18px}
+#ask .two button{font-size:1.1rem;padding:14px 8px}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
 #busy.on{display:flex}
 #busyPic,#busyRetake{display:none} #busy.pic #busyPic{display:block;width:100%;height:auto;border-radius:8px;margin:12px 0 4px;box-shadow:0 1px 4px rgba(0,0,0,.25)} #busy.pic #busyRetake{display:inline-flex;margin-top:10px}   /* ver.1.31：読み取り中に、撮った写真と「撮り直す」 */
@@ -189,7 +196,7 @@ table.info a{color:var(--mail)}
       <a class="act mail" id="aMap" target="_blank" rel="noopener">📍 地図</a>
     </div>
     <table class="info" id="dInfo"></table>
-    <div class="two"><button id="dEdit">✏️ 直す</button><button class="del" id="dDel">🗑 消す</button></div>
+    <div class="two"><button id="dEdit">✏️ 修正する</button><button class="del" id="dDel">🗑 削除する</button></div>
     <div class="two"><button id="dVcf">👤 スマホの連絡先に入れる</button></div>
   </div>
 </section>
@@ -228,7 +235,7 @@ table.info a{color:var(--mail)}
 
 <div class="bottom" id="bottom">
   <button class="big pri" id="shotBtn">📷 名刺を撮る</button>
-  <div class="vline"><span class="ossan">ossan</span><span class="ver" id="ver">ver.1.39（2026-12-08）</span></div>
+  <div class="vline"><span class="ossan">ossan</span><span class="ver" id="ver">ver.1.40（2026-12-08）</span></div>
 </div>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fPick" accept="image/*" hidden>
@@ -243,6 +250,7 @@ table.info a{color:var(--mail)}
 </div></div>
 <div id="cam"><video id="camV" playsinline muted autoplay></video><div id="camFrame"><div id="camTop">横書きの名刺は こちらが上 ▶</div></div><div id="camHint"></div><div id="camFlash"></div>
   <div id="camBar"><button id="camX">✕ 中止</button><button id="camShot" aria-label="撮る"></button><button class="ph" aria-hidden="true" tabindex="-1">　</button></div></div>
+<div id="ask"><div class="box"><p id="askMsg"></p><p id="askSub"></p><div class="two"><button id="askNo">キャンセル</button><button class="del" id="askYes">削除する</button></div></div></div>
 <div id="busy"><div class="box"><div class="spin"></div><div id="busyMsg">読み取り中…</div><div id="busySub"></div><canvas id="busyPic"></canvas><button id="busyRetake" class="back btnback" type="button">📷 撮り直す</button></div></div>
 <div id="toast"></div>
 
@@ -332,7 +340,10 @@ function openDetail(id,replace){
   if(replace) { history.replaceState({v:"vDetail"},""); show("vDetail"); } else show("vDetail",true);
 }
 $("dEdit").onclick=()=>{ if(CUR) openEdit(Object.assign({},CUR),{edit:true}); };
-$("dDel").onclick=async()=>{ if(!CUR) return; if(!confirm(`「${CUR.name||"この名刺"}」を消しますか？\n（元には戻せません）`)) return;
+function askDel(msg,sub){ return new Promise(ok=>{ $("askMsg").textContent=msg; $("askSub").textContent=sub||""; $("ask").classList.add("on");
+  const done=v=>{ $("ask").classList.remove("on"); $("askYes").onclick=$("askNo").onclick=null; ok(v); };
+  $("askYes").onclick=()=>done(true); $("askNo").onclick=()=>done(false); $("ask").onclick=e=>{ if(e.target.id==="ask") done(false); }; }); }
+$("dDel").onclick=async()=>{ if(!CUR) return; if(!await askDel(`本当に「${CUR.name||"この名刺"}」を削除しますか？`,"この操作は取り消せません")) return;
   await dbDel(CUR.id); dropURL(CUR.id); CUR=null; await reload(); history.back(); toast("消しました"); };
 
 /* スマホの連絡先に入れる（vCard） */
