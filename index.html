@@ -169,7 +169,7 @@ table.info a{color:var(--mail)}
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
   <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.37（2026-12-08）</div>
+  <div class="ver" id="ver">ver.1.38（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -1171,8 +1171,9 @@ async function readColumnSmart(img,b,depth){
   // ② 字の大きさの違いで分ける
   const cut=(depth||0)<2?sizeSplit(S):-1;
   const pieces=cut>0?[part(0,cut),part(cut,S.length)]:[zip?part(0,S.length):b];
+  const sp=cut>0?{}:null;   // ver.1.38：字の大きさで分けた所は、あとで同じ行にまとめない（役職と名前を別の枠に）
   for(const pb of pieces){
-    if(cut>0) out.push(...await readColumnSmart(img,pb,(depth||0)+1));
+    if(cut>0) out.push(...(await readColumnSmart(img,pb,(depth||0)+1)).map(x=>Object.assign(x,{sp:x.sp||sp})));
     else out.push(Object.assign({},pb,await readBox(img,pb,true),{vert:true,sz:cut>0||zip?pb.x1-pb.x0:b.x1-b.x0})); }
   if(zip&&out.length){ const f=out[0]; f.t=zip.t+" "+f.t; f.cps=zip.cps.concat([null],f.cps||[]); f.y0=zip.y0; }
   return out;
@@ -1231,7 +1232,7 @@ async function readOnce(img,vertMode,boxes){
     /* ver.1.32：縦書きで、小さい役職（事務長など）と大きな名前が1つの列につながって読めた時は、役職と名前に分ける */
     const m=v&&it.cps&&it.cps.length===ch.length&&ch.length>=4?it.t.match(new RegExp("^("+TITLE_RE.source+")")):null, k=m?[...m[0]].length:0, rest=m?ch.slice(k).join(""):"";
     if(m&&k<ch.length-1&&/^[\u3400-\u9fff々\u3041-\u30ff\s]{2,8}$/.test(rest)&&!TITLE_RE.test(rest)){ const yb=(it.cps[k-1][1]+it.cps[k][1])/2, pitch=k>1?(it.cps[k-1][1]-it.cps[0][1])/(k-1):yb-it.y0;
-      items.push(Object.assign({},it,{y1:yb,t:m[0],cps:it.cps.slice(0,k),sz:Math.min(pitch,it.sz/1.7)}), Object.assign({},it,{y0:yb,t:rest,cps:it.cps.slice(k)})); }
+      const sp={}; items.push(Object.assign({},it,{y1:yb,t:m[0],cps:it.cps.slice(0,k),sz:Math.min(pitch,it.sz/1.7),sp}), Object.assign({},it,{y0:yb,t:rest,cps:it.cps.slice(k),sp})); }
     else items.push(it); }
   return {items,boxes,vert:!!vertMode};
 }
@@ -1348,7 +1349,7 @@ async function readCard(img,auto){
   items.sort((a,b)=>V?mid(b)-mid(a):mid(a)-mid(b));
   const rows=[];
   for(const it of items){ const m=mid(it);
-    const r=rows.find(r=>Math.abs(r.m-m)<Math.min(r.h,it.sz)*0.5 && Math.max(r.h,it.sz)<Math.min(r.h,it.sz)*1.6);   // ver.1.32：横書きも、字の大きさがちがう所（大きな名前と右の住所）は別の行に   // ver.1.20：縦書きは、同じ列でも字の大きさがちがう所（「課長」と大きな名前）は分ける
+    const r=rows.find(r=>Math.abs(r.m-m)<Math.min(r.h,it.sz)*0.5 && Math.max(r.h,it.sz)<Math.min(r.h,it.sz)*1.6 && !(it.sp&&r.items.some(x=>x.sp===it.sp)) && !(V&&r.items.some(x=>TITLE_RE.test(x.t)!==TITLE_RE.test(it.t)&&Math.max(x.sz,it.sz)>Math.min(x.sz,it.sz)*1.25)));   // ver.1.38：分けた役職と名前、大きさの違う役職の列は別の行（別の枠）に   // ver.1.32：横書きも、字の大きさがちがう所（大きな名前と右の住所）は別の行に   // ver.1.20：縦書きは、同じ列でも字の大きさがちがう所（「課長」と大きな名前）は分ける
     if(r){ r.items.push(it); r.h=Math.max(r.h,it.sz); } else rows.push({m,h:it.sz,items:[it]}); }
   for(const r of rows){ r.items.sort((a,b)=>V?a.y0-b.y0:a.x0-b.x0); r.t=r.items.map(x=>x.t).join(" "); r.cps=[]; r.items.forEach((x,i)=>{ if(i) r.cps.push(null); const c=x.cps&&x.cps.length===[...x.t].length?x.cps:[...x.t].map(()=>null); r.cps.push(...c); }); r.p=Math.min(...r.items.map(x=>x.p)); r.sz=Math.max(...r.items.map(x=>x.sz)); }
   rows.sort((a,b)=>V?b.m-a.m:a.m-b.m);
