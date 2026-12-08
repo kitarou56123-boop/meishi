@@ -17,7 +17,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.5}
 button,input,textarea{font:inherit;color:inherit}
-.wrap{max-width:640px;margin:0 auto;padding:12px 14px calc(110px + env(safe-area-inset-bottom))}
+.wrap{max-width:640px;margin:0 auto;padding:12px 14px calc(128px + env(safe-area-inset-bottom))}
 header{display:flex;align-items:center;gap:8px;padding-top:calc(4px + env(safe-area-inset-top))}
 header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
 #count{color:var(--sub);font-size:.85rem}
@@ -40,7 +40,7 @@ header h1{font-size:1.35rem;margin:0;font-weight:700;letter-spacing:.04em}
 .row .tx{flex:1;min-width:0}
 .empty{text-align:center;color:var(--sub);padding:40px 16px}
 .empty b{display:block;color:var(--ink);font-size:1.1rem;margin-bottom:6px}
-.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;justify-content:center;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:10px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,transparent)}
 .big{border:0;border-radius:999px;padding:13px 22px;font-size:1.05rem;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer}
 .big.pri{min-width:62%;justify-content:center;background:var(--accent);color:var(--accentInk);box-shadow:0 3px 10px rgba(0,0,0,.18)}
 .big.sec{background:var(--surface);border:1px solid var(--line)}
@@ -138,6 +138,9 @@ table.info a{color:var(--mail)}
 #toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;white-space:nowrap}
 #toast.on{opacity:1}
 .ver{text-align:center;color:var(--muted);font-size:.75rem;margin-top:18px}
+/* ver.1.39：版の表記は一覧の下に細く固定（名刺が増えても下までスクロールしなくてよい） */
+.vline{flex-basis:100%;display:flex;justify-content:center;align-items:baseline;gap:10px;margin:-4px 0 -6px;line-height:1.2;color:var(--muted);opacity:.8}
+.vline .ver{margin:0;font-size:.7rem}.vline .ossan{font-size:.68rem}
 .help p{margin:6px 0}
 .dup{background:var(--warnBg);border:1px solid var(--warnLine);color:var(--warn);border-radius:10px;padding:10px;font-size:.88rem;margin-bottom:10px}
 .dup button{margin-top:6px;margin-right:6px;border:1px solid var(--warnLine);background:var(--surface);border-radius:8px;padding:5px 10px;font-size:.85rem;color:var(--ink)}
@@ -168,8 +171,6 @@ table.info a{color:var(--mail)}
   <div class="search"><span aria-hidden="true">🔍</span><input id="q" type="search" placeholder="社名・名前・よみ・電話で探す" autocomplete="off"><button class="x" id="qx" aria-label="消す" hidden>✕</button></div>
   <div class="sorts"><button data-s="new" class="on">新しい順</button><button data-s="name">名前順</button><button data-s="co">会社順</button></div>
   <div id="list"></div>
-  <div class="sig ossan">ossan</div>
-  <div class="ver" id="ver">ver.1.38（2026-12-08）</div>
 </section>
 
 <!-- 1枚の詳しい画面 -->
@@ -227,6 +228,7 @@ table.info a{color:var(--mail)}
 
 <div class="bottom" id="bottom">
   <button class="big pri" id="shotBtn">📷 名刺を撮る</button>
+  <div class="vline"><span class="ossan">ossan</span><span class="ver" id="ver">ver.1.39（2026-12-08）</span></div>
 </div>
 <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="fPick" accept="image/*" hidden>
@@ -776,6 +778,7 @@ async function readPhoto(manualRot){
   /* ver.1.4：名刺が斜めに写っていたら、まっすぐに直してから読み直す（斜めのままだと行の分け方がずれる） */
   /* ver.1.27：傾きの直しは readCard の中で、読む前にするようにした（読み直しをなくして速く） */
   const parsed=parseCard(r.rows);
+  { const pc=parsed.card; RUBY={name:(pc.name||"").replace(/\s/g,""),ruby:pc._ruby||null,chars:pc._rubyName||null,roma:pc._roma||null}; delete pc._ruby; delete pc._rubyName; delete pc._roma; }   // ver.1.39
   await fixAddrByZip(parsed.card,parsed.warn);
   const learned=learnFromSaved(parsed.card,parsed.warn);
   const thumb=await makeThumb(r.canvas,r.crop), big=await makeThumb(r.canvas,r.crop,1100);
@@ -859,13 +862,35 @@ function nameTyped(){ clearTimeout(nameTimer); nameTimer=setTimeout(async()=>{
   const before=nm.value; let y=""; try{ y=await yomiOf(before); }catch(e){}
   if($("f_kana")!==el||el.dataset.user||nm.value!==before) return;
   el.value=y; el.classList.toggle("warn",!!y); },700); }
+/* ver.1.39：名刺に書いてある ふりがな・ローマ字の名前で、よみを組み立てる（読み取った直後の名刺だけ。RUBY） */
+let RUBY=null;
+async function rubyYomi(name,yk){
+  if(!RUBY||!RUBY.name||RUBY.name!==name.replace(/\s/g,"")) return "";
+  const parts=name.trim().split(/\s+/), kp=(yk||"").split(/\s+/);
+  if(RUBY.roma&&RUBY.roma.length===2&&parts.length===2){
+    const [a,b]=RUBY.roma, ka=roma2hira(a), kb=roma2hira(b), up=w=>w===w.toUpperCase()&&/[A-Z]{2}/.test(w);
+    let first;   // 名字のほうのローマ字
+    if(up(a)&&!up(b)) first=0; else if(up(b)&&!up(a)) first=1;
+    else if(kp[0]){ first=editDist(ka,kp[0])<=editDist(kb,kp[0])?0:1; } else first=1;   // 英語の書き方は 名前→名字 が多い
+    return first===0?ka+" "+kb:kb+" "+ka; }
+  if(RUBY.ruby&&RUBY.chars&&parts.length===2&&RUBY.chars.length===[...parts.join("")].length){
+    const n0=[...parts[0]].length, out=[];
+    for(let p=0;p<2;p++){ const cs=p?RUBY.chars.slice(n0):RUBY.chars.slice(0,n0), lo=Math.min(...cs.map(c=>c.f)), hi=Math.max(...cs.map(c=>c.f));
+      // その字に一番近い ふりがなだけを集める
+      const mine=RUBY.ruby.filter(r=>{ let best=null,bd=1e9; RUBY.chars.forEach((c,i)=>{ const d=Math.abs(c.f-r.f); if(d<bd){ bd=d; best=i; } }); return p?best>=n0:best<n0; });
+      const k=mine.map(r=>r.k).join("");
+      out.push(k&&[...k].length>=cs.length?k:(kp[p]||"")); }
+    if(out.every(Boolean)) return out.join(" "); }
+  return "";
+}
 async function fillKana(force,tries){
   /* ver.1.35：よみの部品の読み込みが遅い・失敗した時は、少し待ってやり直す（3回まで）。画面を作り直していても、今の枠に入れる */
   const nm=$("f_name"), el0=$("f_kana"); if(!nm||!el0) return;
   if(!force && el0.value.trim()) return;
   let y="";
   try{ const before=nm.value, sp=await splitName(before); const nm2=$("f_name"); if(nm2&&nm2.value===before&&sp!==before) nm2.value=sp;
-    y=await yomiOf(($("f_name")||nm).value); }catch(e){}
+    const nmv=($("f_name")||nm).value; y=await yomiOf(nmv);
+    if(!force) y=(await rubyYomi(nmv,y))||y; }catch(e){}
   const el=$("f_kana"); if(!el||el.dataset.user) return;
   if(y){ if(force||!el.value.trim()){ el.value=y; el.classList.add("warn"); } return; }
   if((tries||0)<4&&/[\u3400-\u9fff]/.test(($("f_name")||nm).value)) setTimeout(()=>fillKana(force,(tries||0)+1),3000);
@@ -1546,9 +1571,29 @@ function telLocal(t,ref){
     if(/^\d+$/.test(d)&&d.length===need&&g.length===2&&g[1].length===4) return area+"-"+g[0]+"-"+g[1]; }
   return "";
 }
+/* ver.1.39：ローマ字をひらがなに（ヘボン式・訓令式のどちらも。tsuru→つる、akira→あきら、shun'ichi→しゅんいち、ou/oh→おう） */
+function roma2hira(w){
+  w=String(w).toLowerCase().replace(/[^a-z']/g,""); if(!w) return "";
+  const T={a:"あ",i:"い",u:"う",e:"え",o:"お"}, C={k:"かきくけこ",s:"さしすせそ",t:"たちつてと",n:"なにぬねの",h:"はひふへほ",m:"まみむめも",y:"やいゆえよ",r:"らりるれろ",w:"わゐうゑを",g:"がぎぐげご",z:"ざじずぜぞ",d:"だぢづでど",b:"ばびぶべぼ",p:"ぱぴぷぺぽ",j:"じゃじじゅじぇじょ",f:"ふぁふぃふふぇふぉ"};
+  const SP={shi:"し",chi:"ち",tsu:"つ",fu:"ふ",ji:"じ",sha:"しゃ",shu:"しゅ",sho:"しょ",she:"しぇ",cha:"ちゃ",chu:"ちゅ",cho:"ちょ",che:"ちぇ",ja:"じゃ",ju:"じゅ",jo:"じょ",je:"じぇ",tsa:"つぁ"};
+  const V="aiueo"; let out="", i=0;
+  while(i<w.length){ const c=w[i];
+    if(c==="'"){ i++; continue; }
+    if(V.includes(c)){ out+=T[c]; i++; continue; }
+    if(c==="n"&&(i+1>=w.length||!"aiueoy".includes(w[i+1]))){ out+="ん"; i++; if(w[i]==="'") i++; continue; }
+    if(c===w[i+1]&&c!=="n"){ out+="っ"; i++; continue; }
+    if(c==="m"&&w[i+1]&&"bpm".includes(w[i+1])){ out+="ん"; i++; continue; }
+    let hit=false; for(const L of [3,2]){ const s=w.substr(i,L); if(SP[s]){ out+=SP[s]; i+=L; hit=true; break; } } if(hit) continue;
+    const v=w[i+1], v2=w[i+2];
+    if(v==="y"&&v2&&V.includes(v2)&&"kgnhbpmrsztdc".includes(c)){ const base=(C[c]||"")[1]||""; const y={a:"ゃ",u:"ゅ",o:"ょ",e:"ぇ",i:"ぃ"}[v2]; out+=base+y; i+=3; continue; }
+    if(v&&V.includes(v)&&C[c]&&c!=="j"&&c!=="f"){ const ch=C[c][V.indexOf(v)]; out+=(ch&&ch!==" ")?ch:T[v]; i+=2; continue; }
+    if(c==="h"&&i>0&&"o".includes(w[i-1])&&!(v&&V.includes(v))){ out+=i===1?"お":"う"; i++; continue; }   // Ohno→おおの、Satoh→さとう
+    i++; }
+  return out;
+}
 function parseCard(rows){
   const card={company:"",name:"",kana:"",title:"",zip:"",addr:"",tel:"",mobile:"",fax:"",email:"",url:"",memo:""};
-  const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,left:""}));
+  const conf={}, memo=[], R=rows.map(r=>({t:normLine(r.t),sz:r.sz,p:r.p,items:r.items,raw:r.t,cps:r.cps,left:""}));
   /* ver.1.32：縦書きで別の行に分かれた「〒852」と「-8123 …」はつなぐ */
   for(let i=0;i<R.length-1;i++){ if(/^〒?\s*\d{3}$/.test(R[i].t)&&/^[-－‐]\s*\d{4}/.test(R[i+1].t)){ R[i].t=(/^〒/.test(R[i].t)?"":"〒")+R[i].t+R[i+1].t.replace(/^[-－‐]\s*/,"-"); R.splice(i+1,1); } }
   /* ver.1.32：「医療法人」「稲仁会」「三原台病院」のように別の行に分かれた法人の名前は、社名の前につなぐ */
@@ -1682,6 +1727,22 @@ function parseCard(rows){
     // ver.1.6：名刺に書いてある ふりがな（つぐら ひろかず）は「よみ」へ
     if(!kanaOnly(n)){ const k=nameCands.find(c=>c!==n&&c.jp&&kanaOnly(c)&&!c.r.used&&Math.abs(R.indexOf(c.r)-R.indexOf(n.r))<=1&&c.sz<n.sz);   /* ver.1.32：ふりがなは名前のすぐ上か下の小さい字だけ（離れたカタカナは社名など） */ if(k){ card.kana=k.t.replace(/[\u30a1-\u30f6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60)); k.r.used=1; } }
   }
+  /* ver.1.39：名前の上（下）に小さく書いた ふりがな（陽 の上の「あきら」）と、ローマ字の名前（Akira Tsuru）を、よみに使う。
+     名前の字ごとの位置（_rubyName）と ふりがなの位置（_ruby）を残し、名字・名前に分けた後で fillKana が組み立てる */
+  if(card.name&&!card.kana){ const nr=R.find(r=>r.used&&r.left!==undefined&&(r.t||"").replace(/\s/g,"").includes(card.name.replace(/\s/g,""))), ni=R.indexOf(nr);
+    const bx=r=>{ if(!r||!r.items||!r.items.length) return null; return {x0:Math.min(...r.items.map(i=>i.x0)),x1:Math.max(...r.items.map(i=>i.x1)),y0:Math.min(...r.items.map(i=>i.y0)),y1:Math.max(...r.items.map(i=>i.y1))}; };
+    const NB=bx(nr);
+    if(nr&&NB){ const nh=NB.y1-NB.y0, nw=NB.x1-NB.x0, ruby=[];
+      for(const r of R){ if(r===nr||r.used) continue; const t=(r.left||r.t||"").replace(/[\s・°゜。.]/g,""); if(!/^[\u3040-\u309f\u30a0-\u30ff]{1,8}$/.test(t)) continue;
+        for(const it of r.items||[]){ const k=(it.t||"").replace(/[^\u3040-\u309f\u30a0-\u30ff]/g,""); if(!k) continue;
+          const cx=(it.x0+it.x1)/2, cy=(it.y0+it.y1)/2; if(cx<NB.x0-nw*0.05||cx>NB.x1+nw*0.05) continue;
+          if(!(cy<NB.y0+nh*0.25&&cy>NB.y0-nh*0.9||cy>NB.y1-nh*0.25&&cy<NB.y1+nh*0.9)) continue;
+          if((it.y1-it.y0)>nh*0.6) continue; ruby.push({f:(cx-NB.x0)/nw,k:kata2hira(k)}); r.used=1; } }
+      if(ruby.length){ const ch=[], raw=nr.raw||"", cp=nr.cps||[]; [...raw].forEach((c,j)=>{ if(/[\u3400-\u9fff々\u3040-\u30ff]/.test(c)&&cp[j]) ch.push({c,f:(cp[j][0]-NB.x0)/nw}); });
+        card._ruby=ruby.sort((a,b)=>a.f-b.f); card._rubyName=ch; } }
+    // ローマ字の名前（Akira Tsuru／TSURU Akira）
+    const rm=R.map((r,i)=>[r,i]).sort((a,b)=>Math.abs(a[1]-ni)-Math.abs(b[1]-ni)).map(x=>x[0]).find(r=>(!r.used||nameCands.some(c=>c.r===r&&!c.jp))&&/^[A-Za-z]{2,12}[\s,]+[A-Za-z]{2,12}$/.test((r.t||"").trim())&&!/(CO|LTD|INC|CORP|HOSPITAL|CLINIC|MEDICAL|GROUP|NATIONAL)/i.test(r.t));
+    if(rm){ card._roma=rm.t.trim().split(/[\s,]+/); const mi=memo.indexOf(rm.t.trim()); if(mi>=0) memo.splice(mi,1); rm.used=1; } }
   if(titleParts.length){ card.title=titleParts.map(x=>x.t).reduce((a,b)=>!a?b:(/[\u30a0-\u30ff]$/.test(a)&&/^[\u3400-\u9fff]/.test(b)?a+b:a+" "+b),"");   /* ver.1.6：「…マネージャー」「課長」はつなげる */ conf.title=Math.min(...titleParts.map(x=>x.p)); titleParts.forEach(x=>x.r.used=1); }
   /* ver.1.32：役職の枠には、社長・部長・課長・理事長・院長・事務長・師長 などの役職だけを入れる。
      「九州地区エリアマネージャー」のような肩書きや、資格（看護師・理学療法士 など）はメモへ */
